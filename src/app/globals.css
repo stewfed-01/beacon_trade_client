@@ -1,26 +1,151 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-secondary-fixed: #fbbf24;
+  --color-primary-fixed: #dbeafe;
+  --color-inverse-surface: #0f172a;
+  --color-on-background: #0f172a;
+  --color-on-tertiary-container: #075985;
+  --color-error-container: #fee2e2;
+  --color-surface-bright: #ffffff;
+  --color-background: #f8fafc;
+  --color-on-tertiary-fixed: #0f172a;
+  --color-inverse-on-surface: #ffffff;
+  --color-primary-container: #dbeafe;
+  --color-on-primary-fixed-variant: #1e3a8a;
+  --color-primary: #1e3a8a;
+  --color-tertiary-fixed: #e0f2fe;
+  --color-outline-variant: #94a3b8;
+  --color-secondary-fixed-dim: #f59e0b;
+  --color-on-secondary-container: #92400e;
+  --color-outline: #64748b;
+  --color-on-primary: #ffffff;
+  --color-on-tertiary: #ffffff;
+  --color-on-error: #ffffff;
+  --color-surface-container-highest: #cbd5e1;
+  --color-surface-container: #f1f5f9;
+  --color-on-surface-variant: #475569;
+  --color-surface-container-lowest: #ffffff;
+  --color-on-error-container: #991b1b;
+  --color-surface-container-low: #f8fafc;
+  --color-tertiary-container: #e0f2fe;
+  --color-on-secondary-fixed: #0f172a;
+  --color-on-tertiary-fixed-variant: #075985;
+  --color-on-primary-container: #1e3a8a;
+  --color-error: #ef4444;
+  --color-surface: #ffffff;
+  --color-on-secondary-fixed-variant: #92400e;
+  --color-on-primary-fixed: #0f172a;
+  --color-on-surface: #0f172a;
+  --color-inverse-primary: #93c5fd;
+  --color-on-secondary: #ffffff;
+  --color-surface-variant: #e2e8f0;
+  --color-surface-dim: #cbd5e1;
+  --color-surface-tint: #f8fafc;
+  --color-tertiary-fixed-dim: #bae6fd;
+  --color-secondary: #f59e0b;
+  --color-secondary-container: #fef3c7;
+  --color-surface-container-high: #e2e8f0;
+  --color-tertiary: #0ea5e9;
+  --color-primary-fixed-dim: #bfdbfe;
+
+  --radius-DEFAULT: 1rem;
+  --radius-lg: 2rem;
+  --radius-xl: 3rem;
+  --radius-full: 9999px;
+
+  --spacing-space-md: 1rem;
+  --spacing-gutter-mobile: 1rem;
+  --spacing-margin-mobile: 1rem;
+  --spacing-space-sm: 0.5rem;
+  --spacing-margin: 3rem;
+  --spacing-gutter: 1.5rem;
+  --spacing-space-lg: 1.5rem;
+  --spacing-space-xs: 0.25rem;
+  --spacing-space-xl: 2.5rem;
+
+  --font-label-md: Inter, sans-serif;
+  --font-body-lg: Inter, sans-serif;
+  --font-headline-sm: "Barlow Condensed", sans-serif;
+  --font-body-sm: Inter, sans-serif;
+  --font-headline-xl-mobile: "Barlow Condensed", sans-serif;
+  --font-headline-lg: "Barlow Condensed", sans-serif;
+  --font-display-lg-mobile: "Barlow Condensed", sans-serif;
+  --font-body-md: Inter, sans-serif;
+  --font-headline-xl: "Barlow Condensed", sans-serif;
+  --font-display-lg: "Barlow Condensed", sans-serif;
+  --font-label-spec: Inter, sans-serif;
+  --font-label-lg: Inter, sans-serif;
+  --font-headline-md: "Barlow Condensed", sans-serif;
+
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-md--letter-spacing: 0.03em;
+  --text-label-md--font-weight: 500;
+
+  --text-body-lg: 18px;
+  --text-body-lg--line-height: 28px;
+  --text-body-lg--font-weight: 400;
+
+  --text-headline-sm: 22px;
+  --text-headline-sm--line-height: 26px;
+  --text-headline-sm--letter-spacing: 0.01em;
+  --text-headline-sm--font-weight: 600;
+
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 20px;
+  --text-body-sm--font-weight: 400;
+
+  --text-headline-xl-mobile: 32px;
+  --text-headline-xl-mobile--line-height: 36px;
+  --text-headline-xl-mobile--letter-spacing: 0em;
+  --text-headline-xl-mobile--font-weight: 700;
+
+  --text-headline-lg: 36px;
+  --text-headline-lg--line-height: 40px;
+  --text-headline-lg--letter-spacing: 0em;
+  --text-headline-lg--font-weight: 600;
+
+  --text-display-lg-mobile: 40px;
+  --text-display-lg-mobile--line-height: 44px;
+  --text-display-lg-mobile--letter-spacing: -0.01em;
+  --text-display-lg-mobile--font-weight: 700;
+
+  --text-body-md: 15px;
+  --text-body-md--line-height: 24px;
+  --text-body-md--font-weight: 400;
+
+  --text-headline-xl: 48px;
+  --text-headline-xl--line-height: 52px;
+  --text-headline-xl--letter-spacing: -0.01em;
+  --text-headline-xl--font-weight: 700;
+
+  --text-display-lg: 64px;
+  --text-display-lg--line-height: 68px;
+  --text-display-lg--letter-spacing: -0.02em;
+  --text-display-lg--font-weight: 700;
+
+  --text-label-spec: 11px;
+  --text-label-spec--line-height: 14px;
+  --text-label-spec--letter-spacing: 0.08em;
+  --text-label-spec--font-weight: 600;
+
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 18px;
+  --text-label-lg--letter-spacing: 0.02em;
+  --text-label-lg--font-weight: 600;
+
+  --text-headline-md: 28px;
+  --text-headline-md--line-height: 32px;
+  --text-headline-md--letter-spacing: 0.01em;
+  --text-headline-md--font-weight: 600;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+@layer base {
+  html, body { margin: 0; padding: 0; }
+  body { overscroll-behavior: none; }
+  main > :first-child { margin-top: 0 !important; }
+  main > :last-child { margin-bottom: 0 !important; }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
+::-webkit-scrollbar { display: none; }
