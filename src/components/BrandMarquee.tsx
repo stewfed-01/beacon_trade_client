@@ -1,57 +1,48 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
+import { routes } from "@/lib/site";
 
-/**
- * Logo source, in order of preference:
- *  1. `logo`: a file in /public/brands (best: fast, never breaks)
- *  2. `domain` + NEXT_PUBLIC_LOGO_DEV_TOKEN in .env.local (Logo.dev)
- *  3. the brand name as text
- * clearbit.com logos no longer work (service shut down Dec 2025).
- */
-type Brand = { name: string; logo?: string; domain?: string };
+type Brand = { name: string; logo: string; slug: string; scale?: string };
 
 const brands: Brand[] = [
-  { name: "3M™ VHB™", logo: "/brands/3m.svg", domain: "3m.com" },
-  { name: "Dow Corning", logo: "/brands/dow.svg", domain: "dow.com" },
-  { name: "BOSS® Sealants", logo: "/brands/boss.png", domain: "bosssealants.com" },
-  { name: "Soudal", logo: "/brands/soudal.svg", domain: "soudal.com" },
-  { name: "McCoy Soudal", logo: "/brands/mccoy.png", domain: "mccoysoudal.com" },
-  { name: "Enox Architectural", logo: "/brands/enox.png", domain: "enox.in" },
-  { name: "Hilti Anchors", logo: "/brands/hilti.svg", domain: "hilti.com" },
-  { name: "Fischer Fixings", logo: "/brands/fischer.svg", domain: "fischer.group" },
-  { name: "Alstrong ACP", logo: "/brands/alstrong.png", domain: "alstrongindia.com" },
-  { name: "Timex Bond", logo: "/brands/timexbond.png", domain: "timexbond.com" },
+  { name: "3M™ VHB™", logo: "/threeM.png", slug: "3m", scale: "h-9 sm:h-10 max-w-[150px]" },
+  { name: "Dow Corning", logo: "/dow.png", slug: "dowsil", scale: "h-9 sm:h-10 max-w-[150px]" },
+  { name: "BOSS® Sealants", logo: "/boss.png", slug: "boss", scale: "h-10 sm:h-11 max-w-[170px]" },
+  { name: "McCoy Soudal", logo: "/soudal.png", slug: "mccoy", scale: "h-10 sm:h-11 max-w-[160px]" },
+  { name: "Enox Architectural", logo: "/enox.png", slug: "enox", scale: "h-10 sm:h-11 max-w-[160px]" },
+  { name: "Hilti Anchors", logo: "/hiltilogo.svg", slug: "hilti", scale: "h-8 sm:h-9 max-w-[150px]" },
+  { name: "Fischer Fixings", logo: "/fisher.png", slug: "fischer", scale: "h-9 sm:h-10 max-w-[160px]" },
+  { name: "Alstrong ACP", logo: "/alstrong.png", slug: "alstrong", scale: "h-10 sm:h-11 max-w-[170px]" },
+  { name: "Timex Bond", logo: "/timexbond.png", slug: "timex-bond", scale: "h-12 sm:h-14 max-w-[210px]" },
 ];
 
-const TOKEN = process.env.NEXT_PUBLIC_LOGO_DEV_TOKEN;
-
 function BrandItem({ brand }: { brand: Brand }) {
-  // try local file first, then Logo.dev (if a token is set), then give up and show text
-  const sources = [
-    brand.logo,
-    TOKEN && brand.domain ? `https://img.logo.dev/${brand.domain}?token=${TOKEN}&size=128&format=png` : undefined,
-  ].filter(Boolean) as string[];
-
-  const [attempt, setAttempt] = useState(0);
-  const src = sources[attempt];
+  const [hasError, setHasError] = useState(false);
 
   return (
-    <div className="flex h-12 shrink-0 items-center px-10">
-      {src ? (
+    <Link
+      href={routes.brand(brand.slug)}
+      className="flex h-16 shrink-0 items-center px-8 sm:px-10 transition-transform duration-200 hover:scale-110 active:scale-95 group cursor-pointer"
+      title={`View ${brand.name} Products & Brand Certificate`}
+    >
+      {!hasError ? (
         <img
-          src={src}
+          src={brand.logo}
           alt={`${brand.name} logo`}
-          className="h-10 w-auto max-w-[150px] object-contain mix-blend-multiply grayscale opacity-80 transition-all duration-300 hover:grayscale-0 hover:opacity-100"
-          onError={() => setAttempt((a) => a + 1)}
+          className={`${
+            brand.scale || "h-10 sm:h-11 max-w-[160px]"
+          } w-auto object-contain mix-blend-multiply opacity-85 transition-all duration-300 group-hover:opacity-100 drop-shadow-sm`}
+          onError={() => setHasError(true)}
         />
       ) : (
-        <span className="font-headline-sm text-headline-sm font-semibold uppercase tracking-wider text-slate-700">
+        <span className="font-headline-sm text-headline-sm font-semibold uppercase tracking-wider text-slate-700 group-hover:text-secondary">
           {brand.name}
         </span>
       )}
-    </div>
+    </Link>
   );
 }
 

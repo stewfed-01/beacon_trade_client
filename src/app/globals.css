@@ -149,3 +149,34 @@
 }
 
 ::-webkit-scrollbar { display: none; }
+
+@keyframes subtle-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.animate-subtle-float {
+  animation: subtle-float 6s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes hero-beam {
+  0% {
+    transform: translateX(-120%);
+  }
+  42% {
+    transform: translateX(450%);
+  }
+  100% {
+    transform: translateX(450%);
+  }
+}
+
+.animate-hero-beam {
+  animation: hero-beam 4.8s ease-in-out infinite;
+  will-change: transform;
+}

@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Inter, Barlow_Condensed } from "next/font/google";
 import "./globals.css";
+
+import { QuoteProvider } from "@/components/QuoteContext";
+import { CompanyProvider } from "@/components/CompanyContext";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -34,7 +38,13 @@ export default function RootLayout({
       <body
         className={`${inter.variable} ${barlowCondensed.variable} bg-slate-50 font-body-md text-slate-900 antialiased selection:bg-secondary selection:text-on-secondary`}
       >
-        {children}
+        <Suspense fallback={null}>
+          <CompanyProvider>
+            <QuoteProvider>
+              {children}
+            </QuoteProvider>
+          </CompanyProvider>
+        </Suspense>
       </body>
     </html>
   );

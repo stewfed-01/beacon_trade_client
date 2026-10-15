@@ -1,0 +1,53 @@
+import React from "react";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
+import FloatingWhatsApp from "@/components/FloatingWhatsApp";
+import GlobalBackground from "@/components/GlobalBackground";
+import ProductDetailClient from "./_components/ProductDetailClient";
+import { products } from "@/lib/sample-data";
+
+export function generateStaticParams() {
+  return products.map((p) => ({ category: p.categorySlug, slug: p.slug }));
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ category: string; slug: string }>;
+}): Promise<Metadata> {
+  const { category, slug } = await params;
+  const product = products.find((p) => p.categorySlug === category && p.slug === slug);
+  if (!product) return { title: "Product Not Found | Beacon Trade" };
+
+  return {
+    title: `${product.name} (${product.code}) | ${product.brandName} | Beacon Trade`,
+    description:
+      product.shortDescription ||
+      product.mainUse ||
+      `Buy genuine ${product.name} from Beacon Trade Navi Mumbai. Full technical specifications and quote request.`,
+  };
+}
+
+export default async function ProductDetailPage({
+  params,
+}: {
+  params: Promise<{ category: string; slug: string }>;
+}) {
+  const { category, slug } = await params;
+  const product = products.find((p) => p.categorySlug === category && p.slug === slug);
+  if (!product) notFound();
+
+  return (
+    <>
+      <GlobalBackground />
+      <Navbar />
+      <main className="w-full pt-32 min-h-screen relative">
+        <ProductDetailClient product={product} />
+      </main>
+      <FloatingWhatsApp />
+      <Footer />
+    </>
+  );
+}

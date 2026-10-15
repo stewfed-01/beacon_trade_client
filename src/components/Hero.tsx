@@ -80,35 +80,66 @@ type Rot = { step: number; imgs: number[]; queue: number[] };
 /* One frame in the collage                                            */
 /* ------------------------------------------------------------------ */
 function Frame({
-  i, pose, item, mx, my, still,
+  i,
+  pose,
+  item,
+  mx,
+  my,
+  still,
+  isMobile,
 }: {
-  i: number; pose: Pose; item: Item; mx: MotionValue<number>; my: MotionValue<number>; still: boolean;
+  i: number;
+  pose: Pose;
+  item: Item;
+  mx: MotionValue<number>;
+  my: MotionValue<number>;
+  still: boolean;
+  isMobile: boolean;
 }) {
-  const px = useTransform(mx, (v) => v * DEPTH[i]);
-  const py = useTransform(my, (v) => v * DEPTH[i]);
-  const move = { duration: still ? 0 : 1.6, ease: EASE, delay: still ? 0 : i * 0.07 };
+  const px = useTransform(mx, (v) => (isMobile || still ? 0 : v * DEPTH[i]));
+  const py = useTransform(my, (v) => (isMobile || still ? 0 : v * DEPTH[i]));
+
+  const transitionDuration = still ? "0ms" : isMobile ? "1200ms" : "1400ms";
+  const transitionDelay = still ? "0ms" : `${i * 50}ms`;
 
   return (
-    <motion.div
+    <div
       className="absolute"
-      initial={false}
-      animate={{ left: `${pose.l}%`, top: `${pose.t}%`, width: `${pose.w}%`, height: `${pose.h}%`, rotate: pose.r }}
-      transition={move}
-      style={{ zIndex: pose.z }}
+      style={{
+        left: `${pose.l}%`,
+        top: `${pose.t}%`,
+        width: `${pose.w}%`,
+        height: `${pose.h}%`,
+        transform: `rotate(${pose.r}deg) translateZ(0)`,
+        zIndex: pose.z,
+        transitionProperty: "left, top, width, height, transform",
+        transitionDuration,
+        transitionTimingFunction: "cubic-bezier(0.65, 0, 0.35, 1)",
+        transitionDelay,
+        willChange: "left, top, width, height, transform",
+      }}
     >
-      <motion.div style={{ x: px, y: py }} className="h-full w-full">
-        <motion.div
-          className="h-full w-full"
-          animate={still ? undefined : { y: [0, -10, 0] }}
-          transition={{ duration: 5 + i * 0.9, repeat: Infinity, ease: "easeInOut" }}
+      <motion.div
+        style={isMobile || still ? undefined : { x: px, y: py }}
+        className="h-full w-full"
+      >
+        <div
+          className={`h-full w-full ${!still && !isMobile ? "animate-subtle-float" : ""}`}
+          style={!still && !isMobile ? { animationDuration: `${5 + i * 0.9}s` } : undefined}
         >
-          <motion.div
-            className="relative h-full w-full overflow-hidden border-[5px] border-white/80 bg-gradient-to-br from-primary to-slate-900 shadow-[0_24px_50px_-12px_rgba(15,23,42,0.45)]"
-            initial={false}
-            animate={{ borderRadius: pose.radius }}
-            transition={move}
+          <div
+            className="relative h-full w-full overflow-hidden border-[3px] md:border-[5px] border-white/80 bg-gradient-to-br from-primary to-slate-900 shadow-md md:shadow-[0_24px_50px_-12px_rgba(15,23,42,0.45)]"
+            style={{
+              borderRadius: pose.radius,
+              transitionProperty: "border-radius",
+              transitionDuration,
+              transitionTimingFunction: "cubic-bezier(0.65, 0, 0.35, 1)",
+              transitionDelay,
+              transform: "translateZ(0)",
+              willChange: "border-radius",
+            }}
           >
-            <span className="absolute inset-0 flex items-center justify-center p-3 text-center font-headline-sm text-white/60 uppercase text-sm">
+            <span className="absolute inset-0 flex items-center justify-center p-3 text-center font-headline-sm text-white/60 uppercase text-xs md:text-sm">
               {item.name}
             </span>
             <AnimatePresence initial={false}>
@@ -117,27 +148,32 @@ function Frame({
                 src={item.img}
                 alt={item.name}
                 onError={(e) => (e.currentTarget.style.display = "none")}
-                initial={{ opacity: 0, scale: 1.18 }}
-                animate={{ opacity: 1, scale: 1 }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 1.1 }}
+                transition={{ duration: 0.8 }}
+                loading="eager"
+                decoding="async"
                 className="absolute inset-0 h-full w-full object-cover"
+                style={{ transform: "translateZ(0)" }}
               />
             </AnimatePresence>
-            <motion.div
-              className="absolute inset-x-2 bottom-2 rounded-2xl border border-white/30 bg-slate-900/45 px-3 py-1.5 backdrop-blur-md"
-              animate={{ opacity: pose.label ? 1 : 0 }}
-              transition={{ duration: 0.6 }}
+            <div
+              className={`absolute inset-x-1.5 bottom-1.5 md:inset-x-2 md:bottom-2 rounded-xl md:rounded-2xl border border-white/20 bg-slate-900/85 md:bg-slate-900/50 md:backdrop-blur-md px-2 py-1 md:px-3 md:py-1.5 transition-opacity duration-500 ${
+                pose.label ? "opacity-100" : "opacity-0 pointer-events-none"
+              }`}
             >
-              <motion.div key={item.code} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
-                <div className="truncate font-headline-sm text-[15px] leading-4 uppercase text-white">{item.name}</div>
-                <div className="font-label-spec text-[10px] uppercase tracking-widest text-secondary-fixed">{item.code}</div>
-              </motion.div>
-            </motion.div>
-          </motion.div>
-        </motion.div>
+              <div className="truncate font-headline-sm text-[12px] md:text-[15px] leading-3 md:leading-4 uppercase text-white">
+                {item.name}
+              </div>
+              <div className="font-label-spec text-[8px] md:text-[10px] uppercase tracking-widest text-secondary-fixed">
+                {item.code}
+              </div>
+            </div>
+          </div>
+        </div>
       </motion.div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -147,10 +183,29 @@ function Frame({
 function Collage() {
   const reduce = !!useReducedMotion();
   const [rot, setRot] = useState<Rot>({ step: 0, imgs: [0, 1, 2, 3, 4], queue: [5, 6] });
+  const [isMobile, setIsMobile] = useState(false);
 
+  // Preload all product images so decoding never halts transitions
+  useEffect(() => {
+    ITEMS.forEach((it) => {
+      const img = new Image();
+      img.src = it.img;
+    });
+  }, []);
+
+  // Detect mobile viewport
+  useEffect(() => {
+    const check = () => setIsMobile(window.innerWidth < 768);
+    check();
+    window.addEventListener("resize", check, { passive: true });
+    return () => window.removeEventListener("resize", check);
+  }, []);
+
+  // Timer: pauses when tab is hidden to prevent animation queue bursts
   useEffect(() => {
     if (reduce) return;
     const id = setInterval(() => {
+      if (document.hidden) return;
       setRot((s) => {
         const step = s.step + 1;
         const slot = (N - (step % N)) % N; // the frame that just moved into the big arch
@@ -169,12 +224,16 @@ function Collage() {
   const my = useSpring(ry, { stiffness: 60, damping: 18 });
 
   const onMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (reduce) return;
+    if (reduce || isMobile) return;
     const r = e.currentTarget.getBoundingClientRect();
     rx.set((e.clientX - r.left) / r.width - 0.5);
     ry.set((e.clientY - r.top) / r.height - 0.5);
   };
-  const onLeave = () => { rx.set(0); ry.set(0); };
+  const onLeave = () => {
+    if (isMobile) return;
+    rx.set(0);
+    ry.set(0);
+  };
 
   const heroSlot = (N - (rot.step % N)) % N;
   const featured = ITEMS[rot.imgs[heroSlot]];
@@ -182,12 +241,21 @@ function Collage() {
   return (
     <div className="relative mx-auto w-full max-w-[560px] lg:ml-auto">
       <div className="relative aspect-square w-full" onMouseMove={onMove} onMouseLeave={onLeave}>
-        {/* backdrop: amber glow + slowly turning blueprint ring */}
-        <div className="pointer-events-none absolute left-[22%] top-[22%] h-[56%] w-[56%] rounded-full bg-secondary/30 blur-[90px]" />
+        {/* backdrop: smooth amber radial glow without heavy blur filter */}
+        <div
+          className="pointer-events-none absolute left-[15%] top-[15%] h-[70%] w-[70%] rounded-full opacity-60 md:opacity-90"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(245, 158, 11, 0.28) 0%, rgba(245, 158, 11, 0.08) 50%, transparent 70%)",
+          }}
+        />
+
+        {/* slowly turning blueprint ring (GPU layer) */}
         <motion.div
           className="pointer-events-none absolute -inset-[3%] rounded-full border border-dashed border-primary/25"
           animate={reduce ? undefined : { rotate: 360 }}
           transition={{ duration: 70, repeat: Infinity, ease: "linear" }}
+          style={{ willChange: "transform" }}
         />
         <div className="pointer-events-none absolute inset-[9%] rounded-full border border-primary/10" />
 
@@ -200,24 +268,23 @@ function Collage() {
             mx={mx}
             my={my}
             still={reduce}
+            isMobile={isMobile}
           />
         ))}
 
-        {/* light beam that sweeps over the glass frames */}
+        {/* light beam that sweeps over the glass frames (pure GPU transform) */}
         {!reduce && (
-          <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-[40px]">
-            <motion.div
-              className="absolute -top-1/4 h-[150%] w-1/5 -skew-x-12 bg-gradient-to-r from-transparent via-white/60 to-transparent"
-              initial={{ left: "-30%" }}
-              animate={{ left: "130%" }}
-              transition={{ duration: 2.2, ease: "easeInOut", repeat: Infinity, repeatDelay: STEP_MS / 1000 - 2.2 }}
+          <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-[32px] md:rounded-[40px]">
+            <div
+              className="absolute -top-1/4 left-0 h-[150%] w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/30 md:via-white/50 to-transparent animate-hero-beam"
+              style={{ willChange: "transform" }}
             />
           </div>
         )}
       </div>
 
       {/* what is featured right now (replaces the old "Live Spec" tag) */}
-      <div className="mt-6 flex items-center justify-between gap-3 rounded-full border border-black/10 bg-white/50 px-4 py-2 backdrop-blur-xl">
+      <div className="mt-6 flex items-center justify-between gap-3 rounded-full border border-black/10 bg-white/80 md:bg-white/50 px-4 py-2 backdrop-blur-md md:backdrop-blur-xl">
         <div className="flex min-w-0 items-center gap-2">
           <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-secondary shadow-[0_0_8px_#f59e0b]" />
           <AnimatePresence mode="wait">
@@ -247,11 +314,11 @@ function Collage() {
 
       {/* stats chips (kept from your earlier hero) */}
       <div className="mt-3 grid grid-cols-2 gap-3">
-        <div className="flex flex-col rounded-2xl border border-black/10 bg-white/50 p-4 backdrop-blur-xl">
+        <div className="flex flex-col rounded-2xl border border-black/10 bg-white/80 md:bg-white/50 p-4 backdrop-blur-md md:backdrop-blur-xl">
           <span className="font-headline-md text-headline-md font-bold text-secondary">20+ YRS</span>
           <span className="font-label-md text-label-md text-slate-600">Supplying Western India façade contractors</span>
         </div>
-        <div className="flex flex-col rounded-2xl border border-black/10 bg-white/50 p-4 backdrop-blur-xl">
+        <div className="flex flex-col rounded-2xl border border-black/10 bg-white/80 md:bg-white/50 p-4 backdrop-blur-md md:backdrop-blur-xl">
           <span className="font-headline-md text-headline-md font-bold text-primary">8 CATEGORIES</span>
           <span className="font-label-md text-label-md text-slate-600">Ex-stock Turbhe MIDC central facility</span>
         </div>
@@ -259,6 +326,7 @@ function Collage() {
     </div>
   );
 }
+
 
 /* ------------------------------------------------------------------ */
 /* Hero                                                                */
@@ -276,12 +344,12 @@ export default function Hero() {
 
       <div className="relative z-10 mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-12 px-4 md:px-margin lg:grid-cols-12">
         <motion.div variants={stagger} initial="hidden" animate="visible" className="flex flex-col space-y-space-lg lg:col-span-6">
-          <motion.div variants={rise} className="inline-flex items-center gap-2 self-start rounded-full border border-black/10 bg-slate-200/40 px-4 py-1.5 backdrop-blur-xl">
+          {/* <motion.div variants={rise} className="inline-flex items-center gap-2 self-start rounded-full border border-black/10 bg-slate-200/40 px-4 py-1.5 backdrop-blur-xl">
             <span className="h-2 w-2 rounded-full bg-secondary shadow-[0_0_8px_#ffba3c]" />
             <span className="font-label-spec text-label-spec uppercase tracking-widest text-secondary">
               Where Quality Beckons • Navi Mumbai Hub
             </span>
-          </motion.div>
+          </motion.div> */}
 
           <motion.h1 variants={rise} className="font-headline-xl text-headline-xl font-bold uppercase tracking-tight text-slate-900 lg:text-[76px] lg:leading-[80px]">
             Glazing, Cladding &amp; Sealing. <br />
