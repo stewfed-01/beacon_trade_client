@@ -1,25 +1,40 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { routes } from "@/lib/site";
+import { fetchBrands } from "@/lib/api";
+import type { BrandDTO } from "@/lib/types";
 
-type Brand = { name: string; logo: string; slug: string; scale?: string };
+type BrandDisplay = { name: string; logo: string; slug: string };
 
-const brands: Brand[] = [
-  { name: "3M™ VHB™", logo: "/threeM.png", slug: "3m", scale: "h-9 sm:h-10 max-w-[150px]" },
-  { name: "Dow Corning", logo: "/dow.png", slug: "dowsil", scale: "h-9 sm:h-10 max-w-[150px]" },
-  { name: "BOSS® Sealants", logo: "/boss.png", slug: "boss", scale: "h-10 sm:h-11 max-w-[170px]" },
-  { name: "McCoy Soudal", logo: "/soudal.png", slug: "mccoy", scale: "h-10 sm:h-11 max-w-[160px]" },
-  { name: "Enox Architectural", logo: "/enox.png", slug: "enox", scale: "h-10 sm:h-11 max-w-[160px]" },
-  { name: "Hilti Anchors", logo: "/hiltilogo.svg", slug: "hilti", scale: "h-8 sm:h-9 max-w-[150px]" },
-  { name: "Fischer Fixings", logo: "/fisher.png", slug: "fischer", scale: "h-9 sm:h-10 max-w-[160px]" },
-  { name: "Alstrong ACP", logo: "/alstrong.png", slug: "alstrong", scale: "h-10 sm:h-11 max-w-[170px]" },
-  { name: "Timex Bond", logo: "/timexbond.png", slug: "timex-bond", scale: "h-12 sm:h-14 max-w-[210px]" },
-];
+const BRAND_LOGOS: Record<string, string> = {
+  "3m": "/threeM.png",
+  "dow": "/dow.png",
+  "dowsil": "/dow.png",
+  "boss": "/boss.png",
+  "mccoy-soudal": "/mccoy_soudal.png",
+  "mccoy": "/mccoy_soudal.png",
+  "soudal": "/soudal.png",
+  "enox": "/enox.png",
+  "hilti": "/hiltilogo.svg",
+  "fischer": "/fisher.png",
+  "alstrong": "/alstrong.png",
+  "timex": "/timexbond.png",
+};
 
-function BrandItem({ brand }: { brand: Brand }) {
+function getBrandLogo(name: string): string | null {
+  const lower = name.toLowerCase().trim();
+  if (lower.includes("mccoy")) return "/mccoy_soudal.png";
+  if (lower.includes("soudal")) return "/soudal.png";
+  for (const [key, path] of Object.entries(BRAND_LOGOS)) {
+    if (lower.includes(key)) return path;
+  }
+  return null;
+}
+
+function BrandItem({ brand }: { brand: BrandDisplay }) {
   const [hasError, setHasError] = useState(false);
 
   return (
@@ -28,13 +43,11 @@ function BrandItem({ brand }: { brand: Brand }) {
       className="flex h-16 shrink-0 items-center px-8 sm:px-10 transition-transform duration-200 hover:scale-110 active:scale-95 group cursor-pointer"
       title={`View ${brand.name} Products & Brand Certificate`}
     >
-      {!hasError ? (
+      {!hasError && brand.logo ? (
         <img
           src={brand.logo}
           alt={`${brand.name} logo`}
-          className={`${
-            brand.scale || "h-10 sm:h-11 max-w-[160px]"
-          } w-auto object-contain mix-blend-multiply opacity-85 transition-all duration-300 group-hover:opacity-100 drop-shadow-sm`}
+          className="h-10 sm:h-11 max-w-[160px] w-auto object-contain mix-blend-multiply opacity-85 transition-all duration-300 group-hover:opacity-100 drop-shadow-sm"
           onError={() => setHasError(true)}
         />
       ) : (
@@ -47,6 +60,35 @@ function BrandItem({ brand }: { brand: Brand }) {
 }
 
 export default function BrandMarquee() {
+  const [brands, setBrands] = useState<BrandDisplay[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function load() {
+      setIsLoading(true);
+      try {
+        const data = await fetchBrands();
+        if (isMounted) {
+          const list: BrandDisplay[] = data.map((b: BrandDTO) => ({
+            name: b.displayName,
+            logo: b.logoUrl || getBrandLogo(b.displayName) || "",
+            slug: b.slug,
+          }));
+          setBrands(list);
+        }
+      } catch (err) {
+        console.error("Failed to load brands for marquee:", err);
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    }
+    load();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   return (
     <motion.section
       initial={{ opacity: 0 }}
@@ -63,13 +105,23 @@ export default function BrandMarquee() {
         </span>
       </div>
 
-      <div className="group relative flex overflow-hidden">
-        <div className="flex animate-[marquee_40s_linear_infinite] items-center whitespace-nowrap group-hover:[animation-play-state:paused]">
-          {[...brands, ...brands, ...brands, ...brands].map((brand, idx) => (
-            <BrandItem key={idx} brand={brand} />
-          ))}
+      {isLoading ? (
+        <div className="py-6 text-center text-xs font-mono text-slate-400 uppercase tracking-wider">
+          Loading authorized brand partners...
         </div>
-      </div>
+      ) : brands.length === 0 ? (
+        <div className="py-6 text-center text-xs font-medium text-slate-500">
+          No authorized brand partners found in the database.
+        </div>
+      ) : (
+        <div className="group relative flex overflow-hidden">
+          <div className="flex animate-[marquee_40s_linear_infinite] items-center whitespace-nowrap group-hover:[animation-play-state:paused]">
+            {[...brands, ...brands, ...brands, ...brands].map((brand, idx) => (
+              <BrandItem key={idx} brand={brand} />
+            ))}
+          </div>
+        </div>
+      )}
 
       <style
         dangerouslySetInnerHTML={{

@@ -209,6 +209,101 @@ export default function ProductDetailClient({ product }: Props) {
           </div>
         </div>
       </div>
+
+      {/* Specifications & Compatible Surfaces */}
+      {((product.specs && product.specs.length > 0) || (product.surfaces && product.surfaces.length > 0)) && (
+        <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-8">
+          {product.specs && product.specs.length > 0 && (
+            <div className="bg-white p-6 rounded-2xl border border-black/10 shadow-sm">
+              <h2 className="text-base font-bold uppercase tracking-wider text-slate-900 mb-4 flex items-center gap-2">
+                <span className="material-symbols-outlined text-secondary">tune</span>
+                <span>Technical Specifications</span>
+              </h2>
+              <dl className="divide-y divide-slate-100 text-sm">
+                {product.specs.map((spec, i) => (
+                  <div key={i} className="py-2.5 flex justify-between gap-4">
+                    <dt className="text-slate-500 font-medium">{spec.label}</dt>
+                    <dd className="text-slate-900 font-semibold text-right">{spec.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
+
+          {product.surfaces && product.surfaces.length > 0 && (
+            <div className="bg-white p-6 rounded-2xl border border-black/10 shadow-sm">
+              <h2 className="text-base font-bold uppercase tracking-wider text-slate-900 mb-4 flex items-center gap-2">
+                <span className="material-symbols-outlined text-secondary">layers</span>
+                <span>Compatible Substrates & Surfaces</span>
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                {product.surfaces.map((surf, i) => (
+                  <span
+                    key={i}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200/80 text-xs font-semibold text-slate-700"
+                  >
+                    <span className="material-symbols-outlined text-emerald-600 text-[16px]">check_circle</span>
+                    <span>{surf}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Detailed Description */}
+      {product.description && (
+        <div className="mt-8 bg-white p-6 rounded-2xl border border-black/10 shadow-sm">
+          <h2 className="text-base font-bold uppercase tracking-wider text-slate-900 mb-3 flex items-center gap-2">
+            <span className="material-symbols-outlined text-secondary">description</span>
+            <span>Application & Overview</span>
+          </h2>
+          <p className="text-sm font-body-md text-slate-600 leading-relaxed whitespace-pre-line">
+            {product.description}
+          </p>
+        </div>
+      )}
+
+      {/* Related Products */}
+      {product.relatedProducts && product.relatedProducts.length > 0 && (
+        <div className="mt-14">
+          <div className="mb-6 flex items-center justify-between">
+            <h2 className="text-xl font-bold uppercase tracking-tight text-slate-900">
+              Compatible Tools & Accessories
+            </h2>
+            <span className="text-xs font-mono uppercase tracking-wider text-slate-500">
+              System Pairing
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {product.relatedProducts.map((relProd) => (
+              <Link
+                key={relProd.id}
+                href={routes.product(relProd.categorySlug || product.categorySlug, relProd.slug)}
+                className="group block p-4 bg-white rounded-2xl border border-black/10 hover:border-secondary/60 hover:shadow-md transition-all"
+              >
+                <div className="h-32 w-full flex items-center justify-center bg-slate-50 rounded-xl overflow-hidden mb-3">
+                  {relProd.images?.[0]?.url ? (
+                    <img
+                      src={relProd.images[0].url}
+                      alt={relProd.name}
+                      className="max-h-24 w-auto object-contain group-hover:scale-105 transition-transform"
+                    />
+                  ) : (
+                    <span className="material-symbols-outlined text-slate-300 text-[40px]">inventory_2</span>
+                  )}
+                </div>
+                <div className="text-[11px] font-mono text-secondary font-bold uppercase">{relProd.brandName}</div>
+                <div className="text-sm font-bold text-slate-900 line-clamp-1 group-hover:text-primary transition-colors">
+                  {relProd.name}
+                </div>
+                <div className="mt-1 text-xs text-slate-500 font-mono">{relProd.code}</div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

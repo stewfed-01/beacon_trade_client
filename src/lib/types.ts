@@ -27,6 +27,11 @@ export interface ProductDTO {
   stock: { status: StockStatus; note?: string }; // stock
   isFeatured: boolean;
   isPopular: boolean;
+  description?: string;
+  surfaces?: string[];
+  specs?: { label: string; value: string }[];
+  relatedProducts?: ProductDTO[];
+  applications?: any[];
   searchKeywords: string[];         // searchKeywords
 }
 
@@ -45,9 +50,18 @@ export interface BrandDTO {
   id: string;
   slug: string;
   displayName: string;
+  name?: string;
+  description?: string;
+  website?: string;
   logoUrl?: string;                 // only send when showOnSite && dealerProof verified
   showOnSite: boolean;
   productCount: number;
+  dealerProof?: {
+    status: string;
+    issuedBy?: string;
+    validTill?: string;
+    documentUrl?: string;
+  };
 }
 
 export interface SealantRuleDTO {
@@ -94,10 +108,27 @@ export interface ProjectCardDTO {
   id: string;
   slug: string;
   title: string;
+  kind?: string;
   location?: string;                 // [location.area, location.city].join(", ")
   scope?: string;
   coverUrl?: string;                 // photos[coverIndex]?.url
   applicationIds: string[];          // applications -> ids
+  year?: number;
+  isFeatured?: boolean;
+}
+
+export interface ProjectDTO extends ProjectCardDTO {
+  description?: string;
+  photos?: { url: string; alt?: string; caption?: string }[];
+  applications?: { id: string; name: string; slug: string }[];
+  productsUsed?: ProductDTO[];
+  beforeAfter?: {
+    title?: string;
+    before?: { url: string; caption?: string };
+    after?: { url: string; caption?: string };
+  }[];
+  clientName?: string;
+  showClientName?: boolean;
 }
 
 export interface SolutionsPageData {

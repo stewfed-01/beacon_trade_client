@@ -29,7 +29,23 @@ export default function SolutionsView({ data }: { data: SolutionsPageData }) {
     document.getElementById("set")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   const app = apps.find((a) => a.slug === slug) ?? apps[0];
-  if (!app) return null;
+  if (!app || apps.length === 0) {
+    return (
+      <>
+        <PageBackground />
+        <section className="relative overflow-hidden pb-14 pt-36 sm:pb-16 lg:pt-44 min-h-[60vh] flex items-center justify-center">
+          <div className="text-center max-w-md mx-auto p-8 rounded-3xl bg-white/70 border border-black/10 backdrop-blur-xl">
+            <span className="material-symbols-outlined text-[54px] text-slate-300 mb-3 block">domain_disabled</span>
+            <h2 className="font-headline-md text-2xl font-bold uppercase text-slate-900 mb-2">No Solutions Found</h2>
+            <p className="text-sm text-slate-600 mb-6">There are currently no application solutions configured in the database.</p>
+            <Link href={routes.home} className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-slate-900 text-white font-label-spec text-xs uppercase font-bold hover:bg-slate-800 transition-all">
+              Return Home
+            </Link>
+          </div>
+        </section>
+      </>
+    );
+  }
   const idx = apps.indexOf(app);
   const used = projects.filter((p) => p.applicationIds.includes(app.id)).slice(0, 3);
 

@@ -5,7 +5,7 @@ import Footer from "@/components/Footer";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
 import GlobalBackground from "@/components/GlobalBackground";
 import ProjectsClient from "./_components/ProjectsClient";
-import { projects } from "@/lib/sample-solutions";
+import { fetchProjects } from "@/lib/api";
 
 export const metadata: Metadata = {
   title: "Projects Supplied & Repaired | Beacon Trade & Beacon Trade India",
@@ -13,7 +13,9 @@ export const metadata: Metadata = {
     "Explore major architectural glazing, curtain wall and ACP façade projects supplied and restored across Western India.",
 };
 
-export default function ProjectsPage() {
+export default async function ProjectsPage() {
+  const projects = await fetchProjects();
+
   return (
     <>
       <GlobalBackground />

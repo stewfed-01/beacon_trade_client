@@ -4,6 +4,7 @@ import React, {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode,
 } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { routes } from "../lib/site";
 
@@ -74,6 +75,9 @@ function mergeItem(prev: QuoteItem[], input: AddItemInput): QuoteItem[] {
 }
 
 export function QuoteProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const isAdmin = pathname?.startsWith("/admin");
+
   const [items, setItems] = useState<QuoteItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [toast, setToast] = useState<ToastState>({ visible: false, title: "", desc: "" });
@@ -162,9 +166,9 @@ export function QuoteProvider({ children }: { children: ReactNode }) {
         )}
       </AnimatePresence>
 
-      {/* Mobile: the navbar hides the Quote List in the menu, so keep it one tap away */}
+      {/* Mobile: the navbar hides the Quote List in the menu, so keep it one tap away (hidden in admin dashboard) */}
       <AnimatePresence>
-        {hydrated && items.length > 0 && (
+        {!isAdmin && hydrated && items.length > 0 && (
           <motion.div
             initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 80, opacity: 0 }}
             className="fixed bottom-5 left-4 z-40 lg:hidden"

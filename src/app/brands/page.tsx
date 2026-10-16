@@ -5,7 +5,7 @@ import Footer from "@/components/Footer";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
 import GlobalBackground from "@/components/GlobalBackground";
 import BrandsClient from "./_components/BrandsClient";
-import { brands } from "@/lib/sample-data";
+import { fetchBrands } from "@/lib/api";
 
 export const metadata: Metadata = {
   title: "Authorized Brands & Authenticity Certificates | Beacon Trade",
@@ -13,7 +13,9 @@ export const metadata: Metadata = {
     "Official authorized distributor for Dow Corning, 3M, McCoy Soudal, Bostik, Fischer, and Enox in Navi Mumbai and MMR.",
 };
 
-export default function BrandsPage() {
+export default async function BrandsPage() {
+  const brands = await fetchBrands();
+
   return (
     <>
       <GlobalBackground />

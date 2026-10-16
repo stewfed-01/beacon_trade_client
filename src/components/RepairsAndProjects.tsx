@@ -1,35 +1,35 @@
-"use client";
-
-import React from "react";
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { sectionVariants, staggerContainer, cardVariants } from "./animations";
 import { useQuote } from "./QuoteContext";
+import { fetchProjects } from "@/lib/api";
+import { routes } from "@/lib/site";
+import type { ProjectCardDTO } from "@/lib/types";
 
 export default function RepairsAndProjects() {
   const { simulateToast } = useQuote();
+  const [projects, setProjects] = useState<ProjectCardDTO[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const landmarks = [
-    {
-      img: "https://lh3.googleusercontent.com/aida-public/AB6AXuB4JHbdFTCOEDatxpxVTPaJEP_Q-Q4xnl7f2Fj542n5kbF1S5m_56vDyGIUS39oiIGz7FMDtUIBHEhXLWpzqZLdAiS4-lLy-sA0xG8r0AFcr1fGMRgpvBsX49gqwuvvLf1Qu7cSA8vghRAS0ua7AlIOf8H4zlVAXZ90tjcmVAAteu6q6hUF-YYoTEAvk-Mymic0co8KStnJYCMKhcrbUjmK3nNhqZCVZPrzMkDv2ixeDGtdSVs6Gwoa",
-      title: "BKC FinTech Tower",
-      sub: "18,000 sq m Unitized Glazing",
-    },
-    {
-      img: "https://lh3.googleusercontent.com/aida-public/AB6AXuAYo5gEjqpNzaq-DVzrCuIqWzm6U7ggiA1uiRGF1Ak-uK05hpLcrNAPeY9qqu5WsdqBKQKofywPg7b1pEkGT4dALtrPzvnmFe7wOpz1NU-ip7dPf1CX0a-n2CtxH2A0-_CJLonXLWd6rhqeAHGxofuE8tXbgZN0sLln1xRyxWzgMjcLN7fygcfvOG_mm4xWcEaF-1uTk9i-J6NDqgpAowDS8ETWdyjCYxG5bGdW0A7SRZfXf3BCSLMN",
-      title: "Airoli IT Park Phase II",
-      sub: "ACP Cladding & 3M VHB Tape",
-    },
-    {
-      img: "https://lh3.googleusercontent.com/aida-public/AB6AXuBRfr9RbnXo-zFmn-pdYn0qJseJnk9G3QEJ8h4rEDujEzWW22Ezi3WGEd7T6UE-QAcz9cjyAGJlCC1bJJk9btBlSOjVSy9gQhtgrU_npTFqiTYrgJYfDs41N5Wu_Rt1mC4RYSlv0rTXF7_R_gq2mdfR7o-nWV6HRPNCbF6PP-QkZvnTE7lVT-FAJogR0cZWfHes4Rl6juD83cKhicQAXt5MFABfAjpfv9wiTYapl4IB-6r2Ks08zVru",
-      title: "Worli Commercial Hub",
-      sub: "Point-Fixed Spider Glazing",
-    },
-    {
-      img: "https://lh3.googleusercontent.com/aida-public/AB6AXuB1wbKcl802PlKNceltcmKLzQF1HqrorCD9oyCFCB20LB9Joyq2SbfhqId2hrASWJEzj8IO6r9_zk8axVgj8XXMfavwuGGEdF0UwIZqB3_ucZQboqtnwcWGGeElu6iPLu8cSSGNxLR4QgqLCBOd9F76htRHvt-F94DqthQDjK2_JVuiN1sC_zj23I_9LBSlSgAU5ipauVboJoRF7eKY-jzF9GHrhkHF3jNPKR9KfnSnS3Enipo08omv",
-      title: "JNPT Corridor Port Hub",
-      sub: "Industrial Roof & Heavy Fasteners",
-    },
-  ];
+  useEffect(() => {
+    let isMounted = true;
+    async function load() {
+      setIsLoading(true);
+      try {
+        const data = await fetchProjects();
+        if (isMounted) setProjects(data.slice(0, 4));
+      } catch (err) {
+        console.error("Failed to load projects for showcase:", err);
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    }
+    load();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   return (
     <motion.section
@@ -132,30 +132,50 @@ export default function RepairsAndProjects() {
               </p>
             </motion.div>
 
-            <div className="grid grid-cols-2 gap-4">
-              {landmarks.map((landmark, idx) => (
-                <motion.div
-                  key={idx}
-                  variants={cardVariants}
-                  className="rounded-[18px] overflow-hidden bg-slate-50/40 border border-black/5 shadow-xl group"
-                >
-                  <div className="aspect-square relative overflow-hidden">
-                    <img
-                      className="w-full h-full object-cover mix-blend-multiply group-hover:scale-105 transition-transform duration-500"
-                      alt={landmark.title}
-                      src={landmark.img}
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent"></div>
-                    <div className="absolute bottom-3 left-3 right-3">
-                      <div className="font-headline-sm text-headline-sm uppercase font-bold text-slate-900">
-                        {landmark.title}
+            {isLoading ? (
+              <div className="py-12 text-center text-xs font-mono text-slate-400 uppercase">
+                Loading showcase installations...
+              </div>
+            ) : projects.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-black/10 bg-white/50 p-8 text-center">
+                <span className="material-symbols-outlined text-[36px] text-slate-300 mb-1">apartment</span>
+                <p className="text-xs text-slate-500 font-medium">
+                  No showcase projects currently found in the database.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-4">
+                {projects.map((pr) => (
+                  <Link
+                    key={pr.id}
+                    href={routes.project(pr.slug)}
+                    className="block group"
+                  >
+                    <motion.div
+                      variants={cardVariants}
+                      className="rounded-[18px] overflow-hidden bg-slate-50/40 border border-black/5 shadow-xl group-hover:border-secondary/40 transition-all"
+                    >
+                      <div className="aspect-square relative overflow-hidden">
+                        <img
+                          className="w-full h-full object-cover mix-blend-multiply group-hover:scale-105 transition-transform duration-500"
+                          alt={pr.title}
+                          src={pr.coverUrl || "/logo.png"}
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent"></div>
+                        <div className="absolute bottom-3 left-3 right-3">
+                          <div className="font-headline-sm text-headline-sm uppercase font-bold text-slate-900 group-hover:text-secondary transition-colors line-clamp-1">
+                            {pr.title}
+                          </div>
+                          <div className="text-[11px] font-label-spec text-secondary line-clamp-1">
+                            {pr.location || pr.scope || "Architectural Supply"}
+                          </div>
+                        </div>
                       </div>
-                      <div className="text-[11px] font-label-spec text-secondary">{landmark.sub}</div>
-                    </div>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
+                    </motion.div>
+                  </Link>
+                ))}
+              </div>
+            )}
           </motion.div>
         </div>
       </div>

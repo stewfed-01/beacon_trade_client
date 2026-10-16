@@ -3,7 +3,7 @@ import Navbar from "@/components/Navbar";
 import ProductsClient from "./_components/ProductsClient";
 import Footer from "@/components/Footer";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
-import { getProductsPageData } from "@/lib/sample-data";
+import { fetchProductsPageData } from "@/lib/api";
 
 export const metadata: Metadata = {
   title: "Products | Sealants, Tapes, Fasteners, Hardware, ACP | Beacon Trade",
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ProductsPage() {
-  const data = await getProductsPageData();
+  const data = await fetchProductsPageData();
   return (
     <>
       <Navbar />

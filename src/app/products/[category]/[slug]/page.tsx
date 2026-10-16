@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Navbar from "@/components/Navbar";
@@ -6,9 +6,10 @@ import Footer from "@/components/Footer";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
 import GlobalBackground from "@/components/GlobalBackground";
 import ProductDetailClient from "./_components/ProductDetailClient";
-import { products } from "@/lib/sample-data";
+import { fetchProductByIdentifier, fetchAllProducts } from "@/lib/api";
 
-export function generateStaticParams() {
+export async function generateStaticParams() {
+  const products = await fetchAllProducts();
   return products.map((p) => ({ category: p.categorySlug, slug: p.slug }));
 }
 
@@ -18,7 +19,7 @@ export async function generateMetadata({
   params: Promise<{ category: string; slug: string }>;
 }): Promise<Metadata> {
   const { category, slug } = await params;
-  const product = products.find((p) => p.categorySlug === category && p.slug === slug);
+  const product = await fetchProductByIdentifier(slug);
   if (!product) return { title: "Product Not Found | Beacon Trade" };
 
   return {
@@ -30,21 +31,40 @@ export async function generateMetadata({
   };
 }
 
-export default async function ProductDetailPage({
+async function ProductDetails({
   params,
 }: {
   params: Promise<{ category: string; slug: string }>;
 }) {
   const { category, slug } = await params;
-  const product = products.find((p) => p.categorySlug === category && p.slug === slug);
+  const product = await fetchProductByIdentifier(slug);
   if (!product) notFound();
 
+  return <ProductDetailClient product={product} />;
+}
+
+export default function ProductDetailPage({
+  params,
+}: {
+  params: Promise<{ category: string; slug: string }>;
+}) {
   return (
     <>
       <GlobalBackground />
       <Navbar />
       <main className="w-full pt-32 min-h-screen relative">
-        <ProductDetailClient product={product} />
+        <Suspense
+          fallback={
+            <div className="mx-auto max-w-[1440px] px-4 py-16 md:px-margin text-center">
+              <div className="h-8 w-8 mx-auto rounded-full border-2 border-secondary border-t-transparent animate-spin mb-3" />
+              <span className="text-xs font-mono uppercase tracking-wider text-slate-400">
+                Loading Product Details...
+              </span>
+            </div>
+          }
+        >
+          <ProductDetails params={params} />
+        </Suspense>
       </main>
       <FloatingWhatsApp />
       <Footer />

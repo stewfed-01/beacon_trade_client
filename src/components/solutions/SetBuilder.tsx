@@ -128,10 +128,17 @@ export default function SetBuilder({ app, onFinder }: { app: ApplicationDTO; onF
   return (
     <div className="grid gap-8 lg:grid-cols-12">
       <ol className="space-y-5 lg:col-span-8">
-        {app.items.map((i, n) => (
-          <BomRow key={i.id} item={i} n={n} last={n === app.items.length - 1} on={!!on[i.id]} qty={qty[i.id]}
-            setQty={(q) => setQty((p) => ({ ...p, [i.id]: q }))} toggle={() => setOn((p) => ({ ...p, [i.id]: !p[i.id] }))} />
-        ))}
+        {app.items.length === 0 ? (
+          <li className="rounded-2xl border border-dashed border-slate-300 p-8 text-center bg-white/70">
+            <span className="material-symbols-outlined text-[40px] text-slate-300 mb-1">inventory_2</span>
+            <p className="text-sm text-slate-500 font-medium">No material items configured for this application set in the database.</p>
+          </li>
+        ) : (
+          app.items.map((i, n) => (
+            <BomRow key={i.id} item={i} n={n} last={n === app.items.length - 1} on={!!on[i.id]} qty={qty[i.id]}
+              setQty={(q) => setQty((p) => ({ ...p, [i.id]: q }))} toggle={() => setOn((p) => ({ ...p, [i.id]: !p[i.id] }))} />
+          ))
+        )}
         {onFinder && app.showSealantHelper && (
           <li className="pl-12 sm:pl-16">
             <button onClick={onFinder} className="flex min-h-11 items-center gap-2 rounded-full border border-dashed border-primary/40 bg-white/60 px-5 font-label-lg text-label-lg font-semibold text-primary transition hover:border-secondary hover:bg-secondary/10">

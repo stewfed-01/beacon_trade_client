@@ -3,7 +3,7 @@ import Navbar from "@/components/Navbar";
 import SolutionsClient from "./_components/SolutionsClient";
 import Footer from "@/components/Footer";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
-import { getSolutionsPageData } from "@/lib/sample-solutions";
+import { fetchSolutionsPageData } from "@/lib/api";
 
 export const metadata: Metadata = {
   title: "Solutions by Application | Glazing, ACP, Windows, Glass Doors, Roofing | Beacon Trade India",
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function SolutionsPage() {
-  const data = await getSolutionsPageData();
+  const data = await fetchSolutionsPageData();
   return (
     <>
       <Navbar />

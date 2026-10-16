@@ -2,20 +2,56 @@
 
 import React, { useState } from "react";
 import { site, waLink } from "@/lib/site";
+import { submitContactLead } from "@/lib/api";
 
 export default function ContactClient() {
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
     email: "",
-    subject: "General Inquiry",
+    company: "",
+    city: "",
+    subject: "Beacon Trade (Everyday Counter Buyers)",
     message: "",
   });
   const [sent, setSent] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSent(true);
+    setError(null);
+    setIsSubmitting(true);
+
+    const cleanPhone = formData.phone.replace(/\D/g, "");
+    const last10 = cleanPhone.slice(-10);
+    if (!last10 || !/^[6-9]\d{9}$/.test(last10)) {
+      setError("Please enter a valid 10-digit Indian mobile number (e.g. 98200 45678).");
+      setIsSubmitting(false);
+      return;
+    }
+
+    const res = await submitContactLead({
+      name: formData.name,
+      phone: formData.phone,
+      email: formData.email,
+      company: formData.company,
+      city: formData.city,
+      subject: formData.subject,
+      message: formData.message,
+      source: "contact_form",
+      attribution: {
+        page: typeof window !== "undefined" ? window.location.pathname : "/contact",
+        referrer: typeof document !== "undefined" ? document.referrer : undefined,
+      },
+    });
+
+    setIsSubmitting(false);
+    if (res.success) {
+      setSent(true);
+    } else {
+      setError(res.message || "Failed to submit inquiry.");
+    }
   };
 
   return (
@@ -115,17 +151,35 @@ export default function ContactClient() {
                 Message Received!
               </h3>
               <p className="mt-1 text-sm text-slate-600">
-                Thank you, {formData.name}. Our support desk has received your message and will respond shortly.
+                Thank you, {formData.name}. Our support desk has logged your inquiry and a trade representative will get in touch shortly.
               </p>
               <button
-                onClick={() => setSent(false)}
-                className="mt-6 rounded-full bg-slate-900 px-6 py-2.5 font-label-spec text-xs font-bold uppercase tracking-wider text-white"
+                onClick={() => {
+                  setSent(false);
+                  setFormData({
+                    name: "",
+                    phone: "",
+                    email: "",
+                    company: "",
+                    city: "",
+                    subject: "Beacon Trade (Everyday Counter Buyers)",
+                    message: "",
+                  });
+                }}
+                className="mt-6 rounded-full bg-slate-900 px-6 py-2.5 font-label-spec text-xs font-bold uppercase tracking-wider text-white hover:bg-slate-800 transition-colors"
               >
                 Send Another Message
               </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
+              {error && (
+                <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+                  <span className="material-symbols-outlined text-rose-600 text-[20px] shrink-0">error</span>
+                  <span className="font-medium">{error}</span>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-label-spec font-bold uppercase text-slate-700 mb-1">
@@ -142,12 +196,12 @@ export default function ContactClient() {
                 </div>
                 <div>
                   <label className="block text-xs font-label-spec font-bold uppercase text-slate-700 mb-1">
-                    Phone Number *
+                    Mobile Number *
                   </label>
                   <input
                     required
                     type="tel"
-                    placeholder="e.g. +91 98200 45678"
+                    placeholder="e.g. 98200 45678"
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"
@@ -186,6 +240,33 @@ export default function ContactClient() {
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-label-spec font-bold uppercase text-slate-700 mb-1">
+                    Company / Contractor Firm
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Skyline Façades Ltd."
+                    value={formData.company}
+                    onChange={(e) => setFormData({ ...formData, company: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-label-spec font-bold uppercase text-slate-700 mb-1">
+                    City / Project Location
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Navi Mumbai / Thane / Mumbai"
+                    value={formData.city}
+                    onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-label-spec font-bold uppercase text-slate-700 mb-1">
                   Message / Requirements *
@@ -193,7 +274,7 @@ export default function ContactClient() {
                 <textarea
                   required
                   rows={4}
-                  placeholder="How can our trade desk help you today?"
+                  placeholder="How can our trade desk help you today? Mention product codes, estimated quantities, or project details."
                   value={formData.message}
                   onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"
@@ -202,10 +283,20 @@ export default function ContactClient() {
 
               <button
                 type="submit"
-                className="mt-2 w-full rounded-full bg-secondary py-3.5 font-label-lg font-bold text-slate-900 shadow hover:bg-amber-400 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                disabled={isSubmitting}
+                className="mt-2 w-full rounded-full bg-secondary py-3.5 font-label-lg font-bold text-slate-900 shadow hover:bg-amber-400 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                <span>Send Message</span>
-                <span className="material-symbols-outlined text-[18px]">send</span>
+                {isSubmitting ? (
+                  <>
+                    <span className="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>
+                    <span>Submitting Inquiry...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Send Message</span>
+                    <span className="material-symbols-outlined text-[18px]">send</span>
+                  </>
+                )}
               </button>
             </form>
           )}

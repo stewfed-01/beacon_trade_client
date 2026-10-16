@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useQuote } from "@/components/QuoteContext";
 import { useCompany } from "@/components/CompanyContext";
 import { routes, site, waLink } from "@/lib/site";
+import { submitQuoteApi } from "@/lib/api";
 
 export default function QuoteClient() {
   const { items, removeFromQuote, updateQty, clearQuote } = useQuote();
@@ -13,15 +14,73 @@ export default function QuoteClient() {
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
+    email: "",
     company: "",
     area: "",
     notes: "",
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [submittedLead, setSubmittedLead] = useState<{
+    name: string;
+    phone: string;
+    count: number;
+    quoteNumber?: string;
+  } | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitted(true);
+    setError(null);
+
+    const cleanPhone = formData.phone.replace(/\D/g, "");
+    const last10 = cleanPhone.slice(-10);
+    if (!last10 || !/^[6-9]\d{9}$/.test(last10)) {
+      setError("Please enter a valid 10-digit Indian mobile number (e.g. 98200 45678).");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    const res = await submitQuoteApi({
+      name: formData.name.trim(),
+      phone: last10,
+      email: formData.email ? formData.email.trim() : undefined,
+      company: formData.company.trim() || undefined,
+      city: formData.area.trim() || undefined,
+      area: formData.area.trim() || undefined,
+      division: isIndia
+        ? "Beacon Trade India (Corporate & Projects)"
+        : "Beacon Trade (Trade Counter & Depot)",
+      notes: formData.notes.trim() || undefined,
+      channel: "website_form",
+      items: items.map((it) => ({
+        productId: it.productId,
+        name: it.name,
+        code: it.code,
+        brandName: it.brandName,
+        quantity: it.quantity,
+        unit: it.unit || "pcs",
+        size: it.size,
+        colour: it.colour,
+        note: it.note,
+      })),
+    });
+
+    setIsSubmitting(false);
+
+    if (res.success) {
+      setSubmittedLead({
+        name: formData.name.trim(),
+        phone: last10,
+        count: items.length,
+        quoteNumber: res.quoteNumber,
+      });
+      clearQuote();
+      setIsSubmitted(true);
+    } else {
+      setError(res.message || "Failed to submit quote request. Please try again.");
+    }
   };
 
   return (
@@ -178,18 +237,38 @@ export default function QuoteClient() {
               <h4 className="mt-2 font-headline-sm text-lg font-bold text-slate-900">
                 Quote Request Received!
               </h4>
-              <p className="mt-1 text-xs text-slate-600">
-                Thank you, {formData.name || "Customer"}. Our sales coordinator for {companyName} is reviewing your requirements and will contact you at {formData.phone || "your number"}.
+              {submittedLead?.quoteNumber && (
+                <div className="mt-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-mono font-bold">
+                  <span>RFQ Ref:</span>
+                  <span>{submittedLead.quoteNumber}</span>
+                </div>
+              )}
+              <p className="mt-2 text-xs text-slate-600 leading-relaxed max-w-sm mx-auto">
+                Thank you, <strong>{submittedLead?.name || formData.name || "Customer"}</strong>. Your request
+                {submittedLead?.count ? ` for ${submittedLead.count} item(s)` : ""} has been saved directly to our quotes system.
+                Our sales coordinator for {companyName} will review your specifications and call you at{" "}
+                <span className="font-mono font-bold text-slate-900">{submittedLead?.phone || formData.phone}</span>.
               </p>
               <button
-                onClick={() => setIsSubmitted(false)}
-                className="mt-4 rounded-full bg-slate-900 px-5 py-2 font-label-spec text-xs font-bold uppercase tracking-wider text-white cursor-pointer"
+                onClick={() => {
+                  setIsSubmitted(false);
+                  setFormData({ name: "", phone: "", email: "", company: "", area: "", notes: "" });
+                  setSubmittedLead(null);
+                }}
+                className="mt-4 rounded-full bg-slate-900 px-5 py-2 font-label-spec text-xs font-bold uppercase tracking-wider text-white cursor-pointer hover:bg-slate-800 transition-colors"
               >
                 Send Another Request
               </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
+              {error && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[16px] text-rose-600 shrink-0">error</span>
+                  <span>{error}</span>
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-label-spec font-bold uppercase text-slate-700 mb-1">
                   Full Name *
@@ -204,18 +283,32 @@ export default function QuoteClient() {
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-label-spec font-bold uppercase text-slate-700 mb-1">
-                  Phone / WhatsApp Number *
-                </label>
-                <input
-                  required
-                  type="tel"
-                  placeholder="e.g. +91 98200 12345"
-                  value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-label-spec font-bold uppercase text-slate-700 mb-1">
+                    Phone Number (10 digits) *
+                  </label>
+                  <input
+                    required
+                    type="tel"
+                    placeholder="e.g. 98200 12345"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-label-spec font-bold uppercase text-slate-700 mb-1">
+                    Email Address (Optional)
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="e.g. rajesh@apex.com"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -264,10 +357,20 @@ export default function QuoteClient() {
 
               <button
                 type="submit"
-                className="mt-2 w-full rounded-full bg-secondary py-3.5 font-label-lg font-bold text-slate-900 shadow hover:bg-amber-400 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                disabled={isSubmitting}
+                className="mt-2 w-full rounded-full bg-secondary py-3.5 font-label-lg font-bold text-slate-900 shadow hover:bg-amber-400 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
-                <span>Submit Quote Request</span>
-                <span className="material-symbols-outlined text-[18px]">send</span>
+                {isSubmitting ? (
+                  <>
+                    <span className="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>
+                    <span>Submitting Quote Request...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Submit Quote Request</span>
+                    <span className="material-symbols-outlined text-[18px]">send</span>
+                  </>
+                )}
               </button>
 
               <div className="relative my-2 text-center">

@@ -258,13 +258,20 @@ export default function ProductsView({ data }: { data: ProductsPageData }) {
           <SectionHeading index="01" kicker="Shop by category" title="Eight ranges," accent="one supplier">
             Every category has its own filters for brand, size, colour and application.
           </SectionHeading>
-          <div id="cats" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:auto-rows-[minmax(210px,auto)] lg:grid-cols-4">
-            {data.categories.map((c, i) => (
-              <Reveal key={c.id} delay={Math.min(i, 4) * 0.05} className={`h-full ${i === 0 ? "sm:col-span-2 lg:col-span-2 lg:row-span-2" : i === 5 ? "sm:col-span-2 lg:col-span-2" : ""}`}>
-                <CategoryTile c={c} i={i} />
-              </Reveal>
-            ))}
-          </div>
+          {data.categories.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 p-12 text-center bg-white/70">
+              <span className="material-symbols-outlined text-[44px] text-slate-300 mb-2">category</span>
+              <p className="text-sm text-slate-600 font-medium">No product categories found in the database.</p>
+            </div>
+          ) : (
+            <div id="cats" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:auto-rows-[minmax(210px,auto)] lg:grid-cols-4">
+              {data.categories.map((c, i) => (
+                <Reveal key={c.id} delay={Math.min(i, 4) * 0.05} className={`h-full ${i === 0 ? "sm:col-span-2 lg:col-span-2 lg:row-span-2" : i === 5 ? "sm:col-span-2 lg:col-span-2" : ""}`}>
+                  <CategoryTile c={c} i={i} />
+                </Reveal>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -274,18 +281,27 @@ export default function ProductsView({ data }: { data: ProductsPageData }) {
           <SectionHeading index="02" kicker="Popular with contractors" title="Core items," accent="ready to quote">
             The lines most often added to Quote Lists. Same layout on every card, so comparing is quick.
           </SectionHeading>
-          <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-6 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 lg:grid-cols-4">
-            {data.popular.map((p, i) => (
-              <Reveal key={p.id} delay={(i % 4) * 0.06} className="w-[82%] shrink-0 snap-center sm:w-[56%] md:w-auto">
-                <ProductCard product={p} />
-              </Reveal>
-            ))}
-          </div>
-          <div className="mt-4 flex justify-center">
-            <Link href={routes.search("")} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-black/10 bg-white/70 px-6 font-label-lg text-label-lg font-semibold text-slate-900 backdrop-blur transition hover:border-secondary/60 hover:bg-secondary/10">
-              Browse every product <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
-            </Link>
-          </div>
+          {data.popular.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 p-12 text-center bg-white/70">
+              <span className="material-symbols-outlined text-[44px] text-slate-300 mb-2">inventory_2</span>
+              <p className="text-sm text-slate-600 font-medium">No popular products currently catalogued in the database.</p>
+            </div>
+          ) : (
+            <>
+              <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-6 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 lg:grid-cols-4">
+                {data.popular.map((p, i) => (
+                  <Reveal key={p.id} delay={(i % 4) * 0.06} className="w-[82%] shrink-0 snap-center sm:w-[56%] md:w-auto">
+                    <ProductCard product={p} />
+                  </Reveal>
+                ))}
+              </div>
+              <div className="mt-4 flex justify-center">
+                <Link href={routes.search("")} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-black/10 bg-white/70 px-6 font-label-lg text-label-lg font-semibold text-slate-900 backdrop-blur transition hover:border-secondary/60 hover:bg-secondary/10">
+                  Browse every product <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
+                </Link>
+              </div>
+            </>
+          )}
         </div>
       </section>
 
@@ -303,10 +319,15 @@ export default function ProductsView({ data }: { data: ProductsPageData }) {
       </section>
 
       {/* 04 Brands */}
-      {shownBrands.length > 0 && (
-        <section className="py-16 sm:py-20">
-          <div className="mx-auto max-w-[1440px] px-4 md:px-margin">
-            <SectionHeading index="04" kicker="Browse by brand" title="Genuine brands," accent="one counter" />
+      <section className="py-16 sm:py-20">
+        <div className="mx-auto max-w-[1440px] px-4 md:px-margin">
+          <SectionHeading index="04" kicker="Browse by brand" title="Genuine brands," accent="one counter" />
+          {shownBrands.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 p-12 text-center bg-white/70">
+              <span className="material-symbols-outlined text-[44px] text-slate-300 mb-2">verified</span>
+              <p className="text-sm text-slate-600 font-medium">No authorized brands found in the database.</p>
+            </div>
+          ) : (
             <div className="flex flex-wrap gap-3">
               {shownBrands.map((b) => (
                 <Link key={b.id} href={routes.brand(b.slug)} className="group flex min-h-12 items-center gap-3 rounded-full border border-black/10 bg-white/75 px-5 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-secondary/60 hover:shadow-lg">
@@ -316,9 +337,9 @@ export default function ProductsView({ data }: { data: ProductsPageData }) {
                 </Link>
               ))}
             </div>
-          </div>
-        </section>
-      )}
+          )}
+        </div>
+      </section>
 
       {/* 05 CTA */}
       <section className="pb-4 pt-4">

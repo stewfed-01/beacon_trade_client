@@ -16,8 +16,9 @@ const BRAND_LOGOS: Record<string, string> = {
   "dow": "/dow.png",
   "dowsil": "/dow.png",
   "boss": "/boss.png",
+  "mccoy-soudal": "/mccoy_soudal.png",
+  "mccoy": "/mccoy_soudal.png",
   "soudal": "/soudal.png",
-  "mccoy": "/soudal.png",
   "enox": "/enox.png",
   "hilti": "/hiltilogo.svg",
   "fischer": "/fisher.png",
@@ -26,7 +27,9 @@ const BRAND_LOGOS: Record<string, string> = {
 };
 
 function getBrandLogo(name: string): string | null {
-  const lower = name.toLowerCase();
+  const lower = name.toLowerCase().trim();
+  if (lower.includes("mccoy")) return "/mccoy_soudal.png";
+  if (lower.includes("soudal")) return "/soudal.png";
   for (const [key, path] of Object.entries(BRAND_LOGOS)) {
     if (lower.includes(key)) return path;
   }
@@ -34,7 +37,7 @@ function getBrandLogo(name: string): string | null {
 }
 
 export default function BrandDetailClient({ brand, products }: Props) {
-  const logoSrc = getBrandLogo(brand.displayName);
+  const logoSrc = brand.logoUrl || getBrandLogo(brand.displayName);
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 md:px-margin">
@@ -72,7 +75,8 @@ export default function BrandDetailClient({ brand, products }: Props) {
           </h1>
 
           <p className="mt-3 font-body-md text-slate-600 max-w-xl text-sm leading-relaxed">
-            Direct factory distribution and authenticated inventory for {brand.displayName}. All products come with valid shelf-life warranties and batch manufacturing test certificates.
+            {brand.description ||
+              `Direct factory distribution and authenticated inventory for ${brand.displayName}. All products come with valid shelf-life warranties and batch manufacturing test certificates.`}
           </p>
         </div>
 
