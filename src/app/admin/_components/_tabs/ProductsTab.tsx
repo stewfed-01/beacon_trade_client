@@ -4,12 +4,16 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   fetchAllProducts,
+  fetchBrands,
+  fetchProductsPageData,
+  createAdminProductApi,
   updateAdminProductStockApi,
   updateAdminProductApi,
   deleteAdminProductApi,
+  uploadAssetApi,
 } from "@/lib/api";
 import { routes } from "@/lib/site";
-import type { ProductDTO } from "@/lib/types";
+import type { ProductDTO, StockStatus, BrandDTO, CategoryDTO } from "@/lib/types";
 
 interface Props {
   token: string;
@@ -17,9 +21,39 @@ interface Props {
 
 export default function ProductsTab({ token }: Props) {
   const [products, setProducts] = useState<ProductDTO[]>([]);
+  const [brands, setBrands] = useState<BrandDTO[]>([]);
+  const [categories, setCategories] = useState<CategoryDTO[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [isUpdating, setIsUpdating] = useState(false);
+  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
+
+  // Add Product modal state
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [addFormData, setAddFormData] = useState({
+    name: "",
+    code: "",
+    brand: "",
+    category: "",
+    grade: "",
+    packSize: "300ml Cartridge",
+    quoteUnit: "pcs",
+    shortDescription: "",
+    description: "",
+    mainUse: "",
+    surfaces: "",
+    pricingMode: "quote_only" as "quote_only" | "public",
+    priceAmount: "",
+    mrp: "",
+    gstPercent: 18,
+    stockStatus: "in_stock" as StockStatus,
+    datasheetRequiresPhone: true,
+  });
+  const [selectedImageFiles, setSelectedImageFiles] = useState<File[]>([]);
+  const [imagePreviews, setImagePreviews] = useState<string[]>([]);
+  const [selectedDatasheetFile, setSelectedDatasheetFile] = useState<File | null>(null);
+  const [datasheetPreviewName, setDatasheetPreviewName] = useState<string | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
 
   // Edit product state
   const [editingProduct, setEditingProduct] = useState<ProductDTO | null>(null);
@@ -29,32 +63,194 @@ export default function ProductsTab({ token }: Props) {
     quoteUnit: "",
     shortDescription: "",
     mainUse: "",
-    status: "in_stock",
+    status: "in_stock" as StockStatus,
   });
   const [isSaving, setIsSaving] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
 
   // Delete product state
   const [deletingProduct, setDeletingProduct] = useState<ProductDTO | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  // Notifications
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
   useEffect(() => {
-    loadProducts();
+    loadInitialData();
   }, []);
 
-  async function loadProducts() {
+  async function loadInitialData() {
     setIsLoading(true);
-    const prods = await fetchAllProducts({ search: search.trim() || undefined });
+    const [prods, brs, pageData] = await Promise.all([
+      fetchAllProducts(),
+      fetchBrands(),
+      fetchProductsPageData(),
+    ]);
     setProducts(prods);
+    setBrands(brs);
+    setCategories(pageData.categories || []);
     setIsLoading(false);
   }
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    loadProducts();
+  // Handle multiple product image selections
+  const handleImagesSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length > 0) {
+      const newFiles = [...selectedImageFiles, ...files].slice(0, 8); // Max 8 images
+      setSelectedImageFiles(newFiles);
+      setImagePreviews(newFiles.map((file) => URL.createObjectURL(file)));
+    }
   };
 
-  const handleStockChange = async (productId: string, newStatus: any) => {
+  const handleRemoveImage = (index: number) => {
+    const newFiles = selectedImageFiles.filter((_, i) => i !== index);
+    setSelectedImageFiles(newFiles);
+    setImagePreviews(newFiles.map((file) => URL.createObjectURL(file)));
+  };
+
+  // Handle datasheet PDF selection
+  const handleDatasheetSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setSelectedDatasheetFile(file);
+      setDatasheetPreviewName(file.name);
+    }
+  };
+
+  const handleRemoveDatasheet = () => {
+    setSelectedDatasheetFile(null);
+    setDatasheetPreviewName(null);
+  };
+
+  // Reset add product form
+  const resetAddForm = () => {
+    setAddFormData({
+      name: "",
+      code: "",
+      brand: brands[0]?.id || "",
+      category: categories[0]?.id || "",
+      grade: "",
+      packSize: "300ml Cartridge",
+      quoteUnit: "pcs",
+      shortDescription: "",
+      description: "",
+      mainUse: "",
+      surfaces: "",
+      pricingMode: "quote_only",
+      priceAmount: "",
+      mrp: "",
+      gstPercent: 18,
+      stockStatus: "in_stock",
+      datasheetRequiresPhone: true,
+    });
+    setSelectedImageFiles([]);
+    setImagePreviews([]);
+    setSelectedDatasheetFile(null);
+    setDatasheetPreviewName(null);
+  };
+
+  // Handle Create Product Submit
+  const handleCreateProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!addFormData.name.trim() || !addFormData.code.trim()) {
+      setActionError("Product Name and Code are required.");
+      return;
+    }
+    if (!addFormData.brand) {
+      setActionError("Please select a brand.");
+      return;
+    }
+    if (!addFormData.category) {
+      setActionError("Please select a category.");
+      return;
+    }
+
+    setIsCreating(true);
+    setActionError(null);
+    setSuccessMessage(null);
+
+    try {
+      // 1. Concurrently upload product images to Cloudinary
+      const uploadedImages: any[] = [];
+      if (selectedImageFiles.length > 0) {
+        const uploadPromises = selectedImageFiles.map((file) =>
+          uploadAssetApi(token, file, "products")
+        );
+        const results = await Promise.all(uploadPromises);
+        for (const res of results) {
+          if (res.success && res.mediaAsset) {
+            uploadedImages.push(res.mediaAsset);
+          } else {
+            throw new Error(res.message || "Failed to upload product images to Cloudinary");
+          }
+        }
+      }
+
+      // 2. Upload datasheet PDF to Cloudinary if selected
+      let uploadedDatasheetAsset: any = undefined;
+      if (selectedDatasheetFile) {
+        const sheetRes = await uploadAssetApi(token, selectedDatasheetFile, "datasheets");
+        if (sheetRes.success && sheetRes.fileAsset) {
+          uploadedDatasheetAsset = sheetRes.fileAsset;
+        } else {
+          throw new Error(sheetRes.message || "Failed to upload technical datasheet to Cloudinary");
+        }
+      }
+
+      // 3. Prepare payload matching MongoDB Product schema
+      const surfacesArray = addFormData.surfaces
+        ? addFormData.surfaces
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [];
+
+      const payload: Record<string, any> = {
+        name: addFormData.name.trim(),
+        code: addFormData.code.trim().toUpperCase(),
+        brand: addFormData.brand,
+        category: addFormData.category,
+        grade: addFormData.grade.trim() || undefined,
+        packSize: addFormData.packSize.trim() || undefined,
+        quoteUnit: addFormData.quoteUnit.trim() || "pcs",
+        shortDescription: addFormData.shortDescription.trim() || undefined,
+        description: addFormData.description.trim() || undefined,
+        mainUse: addFormData.mainUse.trim() || undefined,
+        surfaces: surfacesArray,
+        images: uploadedImages,
+        datasheet: uploadedDatasheetAsset,
+        datasheetRequiresPhone: addFormData.datasheetRequiresPhone,
+        pricing: {
+          mode: addFormData.pricingMode === "public" ? "public" : "quote_only",
+          amount: addFormData.priceAmount ? Number(addFormData.priceAmount) : undefined,
+          mrp: addFormData.mrp ? Number(addFormData.mrp) : undefined,
+          gstPercent: Number(addFormData.gstPercent) || 18,
+          unit: addFormData.quoteUnit.trim() || "pcs",
+        },
+        stock: {
+          status: addFormData.stockStatus,
+        },
+        status: "published",
+      };
+
+      const res = await createAdminProductApi(token, payload);
+      if (res.success && res.data) {
+        setProducts((prev) => [res.data, ...prev]);
+        setSuccessMessage(`Product "${res.data.name}" created successfully!`);
+        setIsAddModalOpen(false);
+        resetAddForm();
+      } else {
+        setActionError(res.message || "Failed to create product.");
+      }
+    } catch (err: any) {
+      setActionError(err.message || "Failed to create product.");
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  const handleStockChange = async (productId: string, newStatus: StockStatus) => {
     setIsUpdating(true);
     const res = await updateAdminProductStockApi(token, productId, newStatus);
     if (res.success) {
@@ -101,6 +297,7 @@ export default function ProductsTab({ token }: Props) {
         prev.map((p) => (p.id === editingProduct.id ? { ...p, ...res.data } : p))
       );
       setEditingProduct(null);
+      setSuccessMessage("Product updated successfully.");
     } else {
       setActionError(res.message || "Failed to update product.");
     }
@@ -116,6 +313,7 @@ export default function ProductsTab({ token }: Props) {
     if (res.success) {
       setProducts((prev) => prev.filter((p) => p.id !== deletingProduct.id));
       setDeletingProduct(null);
+      setSuccessMessage("Product deleted successfully.");
     } else {
       setActionError(res.message || "Failed to delete product.");
     }
@@ -126,79 +324,264 @@ export default function ProductsTab({ token }: Props) {
     (p) =>
       p.name.toLowerCase().includes(search.toLowerCase()) ||
       p.code.toLowerCase().includes(search.toLowerCase()) ||
-      p.brandName.toLowerCase().includes(search.toLowerCase())
+      p.brandName.toLowerCase().includes(search.toLowerCase()) ||
+      (p.categoryName && p.categoryName.toLowerCase().includes(search.toLowerCase()))
   );
 
   return (
     <div>
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+      {/* Top Controls Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
         <div>
           <h2 className="font-headline-sm text-2xl font-bold uppercase text-slate-900 leading-tight">
             Product Catalog &amp; Inventory ({products.length})
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Real-time stock status control, specifications, and catalog management.
+            Real-time stock status control, specifications, Cloudinary images &amp; TDS datasheets.
           </p>
         </div>
 
-        <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 max-w-sm w-full">
-          <input
-            type="text"
-            placeholder="Search code (e.g. DC-995) or name..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"
-          />
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Search Box */}
+          <div className="relative min-w-[220px] max-w-xs flex-1">
+            <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-slate-400">
+              search
+            </span>
+            <input
+              type="text"
+              placeholder="Search code (e.g. 789) or name..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3.5 py-2 text-xs focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"
+            />
+          </div>
+
+          {/* View Toggle: Cards vs Table */}
+          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("cards")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                viewMode === "cards"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-500 hover:text-slate-900"
+              }`}
+              title="Card View"
+            >
+              <span className="material-symbols-outlined text-[16px]">grid_view</span>
+              <span>Cards</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                viewMode === "table"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-500 hover:text-slate-900"
+              }`}
+              title="Table View"
+            >
+              <span className="material-symbols-outlined text-[16px]">table_rows</span>
+              <span>Table</span>
+            </button>
+          </div>
+
+          {/* Add Product Trigger Button */}
           <button
-            type="submit"
-            className="rounded-xl bg-slate-900 text-white px-4 py-2 text-xs font-bold uppercase tracking-wider hover:bg-slate-800 transition-colors shrink-0"
+            type="button"
+            onClick={() => {
+              resetAddForm();
+              setIsAddModalOpen(true);
+              setActionError(null);
+            }}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-secondary hover:bg-secondary-fixed-dim text-slate-950 text-xs font-label-spec font-bold uppercase tracking-wider transition-all shadow-sm hover:shadow-md cursor-pointer shrink-0"
           >
-            Search
+            <span className="material-symbols-outlined text-[18px]">add</span>
+            <span>Add Product</span>
           </button>
-        </form>
+        </div>
       </div>
 
-      {/* Global Error Banner */}
+      {/* Notifications */}
       {actionError && (
         <div className="mb-4 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 flex items-center justify-between">
           <span className="flex items-center gap-1.5 font-medium">
             <span className="material-symbols-outlined text-[16px] text-rose-500">error</span>
             {actionError}
           </span>
-          <button onClick={() => setActionError(null)} className="text-rose-500 hover:text-rose-700">
+          <button onClick={() => setActionError(null)} className="text-rose-500 hover:text-rose-700 cursor-pointer">
             <span className="material-symbols-outlined text-[16px]">close</span>
           </button>
         </div>
       )}
 
-      {/* Main Table */}
-      <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
-        {isLoading ? (
-          <div className="p-12 text-center text-slate-400 flex flex-col items-center gap-2">
-            <span className="material-symbols-outlined text-[32px] animate-spin text-secondary">
-              progress_activity
-            </span>
-            <span className="text-xs font-mono uppercase">Loading Catalog...</span>
-          </div>
-        ) : filteredProducts.length === 0 ? (
-          <div className="p-12 text-center text-slate-400">
-            <span className="material-symbols-outlined text-[48px] text-slate-300">inventory_2</span>
-            <p className="mt-2 text-sm text-slate-600 font-medium">
-              {search.trim()
-                ? "No products match your search."
-                : "No products found in the database."}
-            </p>
-          </div>
-        ) : (
+      {successMessage && (
+        <div className="mb-4 rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800 flex items-center justify-between">
+          <span className="flex items-center gap-1.5 font-medium">
+            <span className="material-symbols-outlined text-[16px] text-emerald-600">check_circle</span>
+            {successMessage}
+          </span>
+          <button onClick={() => setSuccessMessage(null)} className="text-emerald-500 hover:text-emerald-700 cursor-pointer">
+            <span className="material-symbols-outlined text-[16px]">close</span>
+          </button>
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      {isLoading ? (
+        <div className="bg-white rounded-3xl border border-slate-200 p-16 text-center text-slate-400 flex flex-col items-center gap-2">
+          <span className="material-symbols-outlined text-[36px] animate-spin text-secondary">
+            progress_activity
+          </span>
+          <span className="text-xs font-mono uppercase tracking-wider">Loading Product Catalog...</span>
+        </div>
+      ) : filteredProducts.length === 0 ? (
+        <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-slate-400">
+          <span className="material-symbols-outlined text-[48px] text-slate-300">inventory_2</span>
+          <p className="mt-2 text-sm text-slate-600 font-medium">
+            {search.trim()
+              ? "No products found matching your search."
+              : "No catalog items found in database."}
+          </p>
+        </div>
+      ) : viewMode === "cards" ? (
+        /* ================= CARDS VIEW ================= */
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4.5">
+          {filteredProducts.map((prod) => {
+            const primaryImage = prod.images?.[0]?.url;
+            return (
+              <div
+                key={prod.id}
+                className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between group"
+              >
+                <div>
+                  {/* Image Container */}
+                  <div className="relative aspect-4/3 bg-slate-50 border-b border-slate-100 p-4 flex items-center justify-center overflow-hidden">
+                    {primaryImage ? (
+                      <img
+                        src={primaryImage}
+                        alt={prod.name}
+                        className="h-full w-full object-contain group-hover:scale-105 transition-transform duration-300"
+                      />
+                    ) : (
+                      <div className="text-slate-300 flex flex-col items-center gap-1">
+                        <span className="material-symbols-outlined text-[36px]">photo_library</span>
+                        <span className="text-[10px] font-mono uppercase">No Image</span>
+                      </div>
+                    )}
+
+                    {/* Code Badge */}
+                    <span className="absolute top-3 left-3 px-2 py-0.5 rounded-lg bg-slate-900/90 text-white font-mono text-[10px] font-bold tracking-wider backdrop-blur-xs">
+                      {prod.code}
+                    </span>
+
+                    {/* Datasheet Badge */}
+                    {prod.datasheetUrl && (
+                      <a
+                        href={prod.datasheetUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="View Technical Datasheet"
+                        className="absolute top-3 right-3 h-6 w-6 rounded-lg bg-amber-500/90 hover:bg-amber-600 text-white flex items-center justify-center shadow-xs transition-colors"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">description</span>
+                      </a>
+                    )}
+                  </div>
+
+                  {/* Card Content */}
+                  <div className="p-4">
+                    {/* Brand & Category Tags */}
+                    <div className="flex items-center gap-1.5 flex-wrap mb-1.5 text-[10px] font-mono">
+                      <span className="px-2 py-0.5 rounded-md bg-secondary/15 text-slate-800 font-bold">
+                        {prod.brandName}
+                      </span>
+                      <span className="text-slate-400">•</span>
+                      <span className="text-slate-500 truncate max-w-[130px]">
+                        {prod.categoryName}
+                      </span>
+                    </div>
+
+                    {/* Title */}
+                    <h3 className="font-bold text-slate-900 text-xs sm:text-sm line-clamp-2 leading-snug mb-2">
+                      {prod.name}
+                    </h3>
+
+                    {/* Stock Status Selector */}
+                    <div className="mt-3">
+                      <select
+                        value={prod.stock?.status || "in_stock"}
+                        disabled={isUpdating}
+                        onChange={(e) => handleStockChange(prod.id, e.target.value as StockStatus)}
+                        className={`w-full text-[11px] font-mono font-bold rounded-xl px-2.5 py-1.5 border transition-all cursor-pointer ${
+                          prod.stock?.status === "in_stock"
+                            ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                            : prod.stock?.status === "low_stock"
+                            ? "bg-amber-50 text-amber-800 border-amber-200"
+                            : prod.stock?.status === "out_of_stock"
+                            ? "bg-rose-50 text-rose-800 border-rose-200"
+                            : "bg-blue-50 text-blue-800 border-blue-200"
+                        }`}
+                      >
+                        <option value="in_stock">🟢 In Stock</option>
+                        <option value="low_stock">🟡 Low Stock</option>
+                        <option value="out_of_stock">🔴 Out of Stock</option>
+                        <option value="on_request">🔵 On Request</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Card Actions Footer */}
+                <div className="px-4 py-3 bg-slate-50/60 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <div className="text-[11px] font-mono font-bold text-slate-600">
+                    {prod.pricing?.mode === "public" && prod.pricing?.amount
+                      ? `₹${prod.pricing.amount.toLocaleString()} / ${prod.quoteUnit || "pcs"}`
+                      : "RFQ Quote Only"}
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <Link
+                      href={routes.product(prod.categorySlug || "sealants", prod.slug)}
+                      target="_blank"
+                      title="Preview Product Page"
+                      className="p-1 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-white transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-[15px]">visibility</span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEdit(prod)}
+                      title="Edit Product"
+                      className="p-1 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-white transition-colors cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[15px]">edit</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeletingProduct(prod)}
+                      title="Delete Product"
+                      className="p-1 rounded-lg border border-rose-200 text-rose-600 hover:text-rose-800 hover:bg-rose-50 transition-colors cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[15px]">delete</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        /* ================= TABLE VIEW ================= */
+        <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-500 uppercase font-mono border-b border-slate-200">
                 <tr>
-                  <th className="p-4">SKU / Code</th>
-                  <th className="p-4">Product Name</th>
+                  <th className="p-4">Product</th>
                   <th className="p-4">Brand</th>
                   <th className="p-4">Category</th>
+                  <th className="p-4">Pricing Mode</th>
                   <th className="p-4">Stock Status</th>
                   <th className="p-4 text-right">Actions</th>
                 </tr>
@@ -206,73 +589,94 @@ export default function ProductsTab({ token }: Props) {
               <tbody className="divide-y divide-slate-100 font-body-md">
                 {filteredProducts.map((prod) => (
                   <tr key={prod.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="p-4 font-mono font-bold text-slate-900">
-                      {prod.code}
-                    </td>
-
-                    <td className="p-4 font-semibold text-slate-900 max-w-sm">
-                      <div className="line-clamp-1">{prod.name}</div>
-                      {prod.grade && (
-                        <div className="text-[10px] text-slate-400 font-mono">{prod.grade}</div>
-                      )}
+                    <td className="p-4">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-xl bg-slate-50 border border-slate-200 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                          {prod.images?.[0]?.url ? (
+                            <img
+                              src={prod.images[0].url}
+                              alt={prod.name}
+                              className="h-full w-full object-contain"
+                            />
+                          ) : (
+                            <span className="material-symbols-outlined text-[18px] text-slate-300">
+                              photo_library
+                            </span>
+                          )}
+                        </div>
+                        <div>
+                          <div className="font-bold text-slate-900 text-xs sm:text-sm line-clamp-1">
+                            {prod.name}
+                          </div>
+                          <div className="text-[10px] text-slate-400 font-mono">Code: {prod.code}</div>
+                        </div>
+                      </div>
                     </td>
 
                     <td className="p-4">
-                      <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-mono font-bold text-slate-700 uppercase">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-secondary/15 text-slate-800 font-mono font-bold text-[10px]">
                         {prod.brandName}
                       </span>
                     </td>
 
-                    <td className="p-4 text-slate-600 text-[11px]">
-                      {prod.categoryName}
+                    <td className="p-4 text-slate-600 font-mono text-[11px]">
+                      {prod.categoryName || "General"}
+                    </td>
+
+                    <td className="p-4 font-mono text-slate-600 text-[11px]">
+                      {prod.pricing?.mode === "public" && prod.pricing?.amount
+                        ? `₹${prod.pricing.amount.toLocaleString()}`
+                        : "RFQ Only"}
                     </td>
 
                     <td className="p-4">
                       <select
-                        value={prod.stock.status}
+                        value={prod.stock?.status || "in_stock"}
                         disabled={isUpdating}
-                        onChange={(e) => handleStockChange(prod.id, e.target.value)}
-                        className={`rounded-lg px-2.5 py-1 text-xs font-mono font-bold uppercase border bg-white focus:outline-none focus:ring-1 focus:ring-secondary ${
-                          prod.stock.status === "in_stock"
-                            ? "border-emerald-300 text-emerald-800 bg-emerald-50"
-                            : prod.stock.status === "low_stock"
-                            ? "border-amber-300 text-amber-800 bg-amber-50"
-                            : prod.stock.status === "out_of_stock"
-                            ? "border-rose-300 text-rose-800 bg-rose-50"
-                            : "border-slate-300 text-slate-700"
+                        onChange={(e) => handleStockChange(prod.id, e.target.value as StockStatus)}
+                        className={`text-[11px] font-mono font-bold rounded-xl px-2.5 py-1 border transition-all cursor-pointer ${
+                          prod.stock?.status === "in_stock"
+                            ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                            : prod.stock?.status === "low_stock"
+                            ? "bg-amber-50 text-amber-800 border-amber-200"
+                            : prod.stock?.status === "out_of_stock"
+                            ? "bg-rose-50 text-rose-800 border-rose-200"
+                            : "bg-blue-50 text-blue-800 border-blue-200"
                         }`}
                       >
-                        <option value="in_stock">IN STOCK</option>
-                        <option value="low_stock">LOW STOCK</option>
-                        <option value="out_of_stock">OUT OF STOCK</option>
-                        <option value="on_request">ON REQUEST</option>
+                        <option value="in_stock">🟢 In Stock</option>
+                        <option value="low_stock">🟡 Low Stock</option>
+                        <option value="out_of_stock">🔴 Out of Stock</option>
+                        <option value="on_request">🔵 On Request</option>
                       </select>
                     </td>
 
                     <td className="p-4 text-right">
                       <div className="inline-flex items-center gap-1.5">
+                        <Link
+                          href={routes.product(prod.categorySlug || "sealants", prod.slug)}
+                          target="_blank"
+                          title="Preview Product Page"
+                          className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-all"
+                        >
+                          <span className="material-symbols-outlined text-[16px]">visibility</span>
+                        </Link>
                         <button
+                          type="button"
                           onClick={() => handleOpenEdit(prod)}
                           title="Edit Product"
-                          className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-400 hover:bg-slate-50 transition-all"
+                          className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-all cursor-pointer"
                         >
                           <span className="material-symbols-outlined text-[16px]">edit</span>
                         </button>
                         <button
+                          type="button"
                           onClick={() => setDeletingProduct(prod)}
                           title="Delete Product"
-                          className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:text-rose-800 hover:bg-rose-50 transition-all"
+                          className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:text-rose-800 hover:bg-rose-50 transition-all cursor-pointer"
                         >
                           <span className="material-symbols-outlined text-[16px]">delete</span>
                         </button>
-                        <Link
-                          href={routes.product(prod.categorySlug || "products", prod.slug)}
-                          target="_blank"
-                          title="Preview Live Page"
-                          className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-secondary hover:border-secondary transition-all"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">open_in_new</span>
-                        </Link>
                       </div>
                     </td>
                   </tr>
@@ -280,32 +684,366 @@ export default function ProductsTab({ token }: Props) {
               </tbody>
             </table>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* Edit Modal */}
-      {editingProduct && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 sm:p-8 overflow-y-auto max-h-[90vh]">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
-              <div>
-                <h3 className="font-headline-sm text-lg font-bold uppercase text-slate-900">
-                  Edit Product
-                </h3>
-                <span className="text-xs font-mono text-slate-400">ID: {editingProduct.id}</span>
+      {/* ================= ADD PRODUCT MODAL ================= */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl p-6 sm:p-8 my-8 relative max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100 sticky top-0 bg-white z-10">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-xl bg-secondary/20 text-slate-950 flex items-center justify-center font-bold">
+                  <span className="material-symbols-outlined text-[20px]">add_box</span>
+                </div>
+                <div>
+                  <h3 className="font-headline-sm text-lg font-bold uppercase text-slate-900">
+                    Add Catalog Product
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Upload specifications, Cloudinary product images, and TDS datasheet
+                  </p>
+                </div>
               </div>
               <button
-                onClick={() => setEditingProduct(null)}
-                className="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition-colors"
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[18px]">close</span>
+                <span className="material-symbols-outlined text-[20px]">close</span>
               </button>
             </div>
 
-            <form onSubmit={handleSaveEdit} className="space-y-4 text-xs font-body-md">
+            <form onSubmit={handleCreateProduct} className="mt-5 space-y-4 text-xs">
+              {/* Product Name & Code */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Product Title *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. DOWSIL™ 789 Silicone Weatherproofing Sealant"
+                    value={addFormData.name}
+                    onChange={(e) => setAddFormData({ ...addFormData, name: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Code / SKU *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. DC-789"
+                    value={addFormData.code}
+                    onChange={(e) => setAddFormData({ ...addFormData, code: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono uppercase focus:border-secondary focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Brand & Category Selectors */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Authorized Brand *
+                  </label>
+                  <select
+                    required
+                    value={addFormData.brand}
+                    onChange={(e) => setAddFormData({ ...addFormData, brand: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none cursor-pointer"
+                  >
+                    <option value="">Select Brand...</option>
+                    {brands.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.displayName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Category *
+                  </label>
+                  <select
+                    required
+                    value={addFormData.category}
+                    onChange={(e) => setAddFormData({ ...addFormData, category: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none cursor-pointer"
+                  >
+                    <option value="">Select Category...</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Grade, Pack Size, Quote Unit */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Grade / Type
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Neutral Cure"
+                    value={addFormData.grade}
+                    onChange={(e) => setAddFormData({ ...addFormData, grade: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Pack Size
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 300ml Cartridge"
+                    value={addFormData.packSize}
+                    onChange={(e) => setAddFormData({ ...addFormData, packSize: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Default Unit
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. pcs, sausages, boxes"
+                    value={addFormData.quoteUnit}
+                    onChange={(e) => setAddFormData({ ...addFormData, quoteUnit: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* CLOUDINARY PRODUCT IMAGES (MULTIPLE) */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <label className="block font-bold text-slate-800 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                  <span>Product Images (Cloudinary)</span>
+                  <span className="text-[10px] text-slate-400 font-mono">Up to 8 Images (PNG, JPG, WebP)</span>
+                </label>
+
+                {imagePreviews.length > 0 && (
+                  <div className="flex items-center gap-2.5 flex-wrap mb-3">
+                    {imagePreviews.map((src, idx) => (
+                      <div
+                        key={idx}
+                        className="relative h-16 w-16 rounded-xl border border-slate-300 p-1 bg-white flex items-center justify-center overflow-hidden"
+                      >
+                        <img src={src} alt={`Preview ${idx}`} className="h-full w-full object-contain" />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveImage(idx)}
+                          className="absolute top-0.5 right-0.5 bg-rose-600 text-white rounded-full h-4 w-4 flex items-center justify-center text-[10px] cursor-pointer"
+                          title="Remove image"
+                        >
+                          ×
+                        </button>
+                        {idx === 0 && (
+                          <span className="absolute bottom-0 inset-x-0 bg-slate-900/80 text-[8px] font-mono text-white text-center py-0.2">
+                            Cover
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <input
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  onChange={handleImagesSelect}
+                  className="text-xs file:mr-2.5 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white hover:file:bg-slate-800 cursor-pointer"
+                />
+              </div>
+
+              {/* CLOUDINARY TECHNICAL DATASHEET (PDF) */}
+              <div className="p-3.5 rounded-2xl bg-blue-50/50 border border-blue-200/80">
+                <label className="block font-bold text-blue-950 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                  <span>Technical Datasheet / TDS (Cloudinary)</span>
+                  <span className="text-[10px] text-blue-700 font-mono">PDF Document</span>
+                </label>
+
+                <div className="flex items-center gap-3 mb-2">
+                  {datasheetPreviewName ? (
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-blue-300 text-blue-900 font-mono text-[11px]">
+                      <span className="material-symbols-outlined text-[16px] text-blue-600">picture_as_pdf</span>
+                      <span className="truncate max-w-[200px]">{datasheetPreviewName}</span>
+                      <button
+                        type="button"
+                        onClick={handleRemoveDatasheet}
+                        className="text-rose-500 font-bold ml-1 hover:text-rose-700 cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ) : null}
+                  <input
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    onChange={handleDatasheetSelect}
+                    className="text-xs file:mr-2.5 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    type="checkbox"
+                    id="addProdDatasheetPhone"
+                    checked={addFormData.datasheetRequiresPhone}
+                    onChange={(e) =>
+                      setAddFormData({ ...addFormData, datasheetRequiresPhone: e.target.checked })
+                    }
+                    className="rounded border-blue-300 text-blue-600 focus:ring-blue-500 h-3.5 w-3.5"
+                  />
+                  <label htmlFor="addProdDatasheetPhone" className="text-blue-900 font-medium cursor-pointer">
+                    Require buyer mobile number before downloading datasheet (Lead capture)
+                  </label>
+                </div>
+              </div>
+
+              {/* Pricing & Stock Status */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Pricing Mode
+                  </label>
+                  <select
+                    value={addFormData.pricingMode}
+                    onChange={(e) =>
+                      setAddFormData({
+                        ...addFormData,
+                        pricingMode: e.target.value as "quote_only" | "public",
+                      })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:border-secondary focus:outline-none"
+                  >
+                    <option value="quote_only">Quote / RFQ Only</option>
+                    <option value="public">Public Price</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Price Amount (₹)
+                  </label>
+                  <input
+                    type="number"
+                    placeholder="e.g. 450"
+                    disabled={addFormData.pricingMode === "quote_only"}
+                    value={addFormData.priceAmount}
+                    onChange={(e) => setAddFormData({ ...addFormData, priceAmount: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Stock Status
+                  </label>
+                  <select
+                    value={addFormData.stockStatus}
+                    onChange={(e) =>
+                      setAddFormData({ ...addFormData, stockStatus: e.target.value as StockStatus })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:border-secondary focus:outline-none"
+                  >
+                    <option value="in_stock">In Stock</option>
+                    <option value="low_stock">Low Stock</option>
+                    <option value="out_of_stock">Out of Stock</option>
+                    <option value="on_request">On Request</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Short & Full Description */}
               <div>
                 <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Product Name *
+                  Short Highlight Description
+                </label>
+                <input
+                  type="text"
+                  placeholder="One-line summary for product card..."
+                  value={addFormData.shortDescription}
+                  onChange={(e) => setAddFormData({ ...addFormData, shortDescription: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Surfaces &amp; Substrates (comma-separated)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Glass, ACP, Aluminum, UPVC, Concrete"
+                  value={addFormData.surfaces}
+                  onChange={(e) => setAddFormData({ ...addFormData, surfaces: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                />
+              </div>
+
+              <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 sticky bottom-0 bg-white py-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(false)}
+                  disabled={isCreating}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-bold hover:bg-slate-50 transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCreating}
+                  className="px-5 py-2 rounded-xl bg-secondary hover:bg-secondary-fixed-dim text-slate-950 font-bold transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+                >
+                  {isCreating && (
+                    <span className="material-symbols-outlined text-[16px] animate-spin">
+                      progress_activity
+                    </span>
+                  )}
+                  <span>{isCreating ? "Uploading to Cloudinary..." : "Create Product"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= EDIT PRODUCT MODAL ================= */}
+      {editingProduct && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 sm:p-8">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <h3 className="font-headline-sm text-lg font-bold uppercase text-slate-900">
+                Edit Product
+              </h3>
+              <button
+                onClick={() => setEditingProduct(null)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[20px]">close</span>
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="mt-6 space-y-4 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Product Name
                 </label>
                 <input
                   type="text"
@@ -319,26 +1057,25 @@ export default function ProductsTab({ token }: Props) {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    SKU / Code *
+                    Code / SKU
                   </label>
                   <input
                     type="text"
                     required
                     value={editFormData.code}
                     onChange={(e) => setEditFormData({ ...editFormData, code: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono uppercase focus:border-secondary focus:outline-none"
                   />
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Order Unit
+                    Quote Unit
                   </label>
                   <input
                     type="text"
                     value={editFormData.quoteUnit}
-                    placeholder="e.g. 600ml sausage, pcs, roll"
                     onChange={(e) => setEditFormData({ ...editFormData, quoteUnit: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none"
                   />
                 </div>
               </div>
@@ -349,27 +1086,16 @@ export default function ProductsTab({ token }: Props) {
                 </label>
                 <select
                   value={editFormData.status}
-                  onChange={(e) => setEditFormData({ ...editFormData, status: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs bg-white focus:border-secondary focus:outline-none"
+                  onChange={(e) =>
+                    setEditFormData({ ...editFormData, status: e.target.value as StockStatus })
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none cursor-pointer"
                 >
-                  <option value="in_stock">IN STOCK</option>
-                  <option value="low_stock">LOW STOCK</option>
-                  <option value="out_of_stock">OUT OF STOCK</option>
-                  <option value="on_request">ON REQUEST</option>
+                  <option value="in_stock">🟢 In Stock</option>
+                  <option value="low_stock">🟡 Low Stock</option>
+                  <option value="out_of_stock">🔴 Out of Stock</option>
+                  <option value="on_request">🔵 On Request</option>
                 </select>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Main Use / Tagline
-                </label>
-                <input
-                  type="text"
-                  value={editFormData.mainUse}
-                  placeholder="e.g. Structural glazing and curtain wall bonding"
-                  onChange={(e) => setEditFormData({ ...editFormData, mainUse: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
-                />
               </div>
 
               <div>
@@ -377,7 +1103,7 @@ export default function ProductsTab({ token }: Props) {
                   Short Description
                 </label>
                 <textarea
-                  rows={3}
+                  rows={2}
                   value={editFormData.shortDescription}
                   onChange={(e) =>
                     setEditFormData({ ...editFormData, shortDescription: e.target.value })
@@ -390,14 +1116,14 @@ export default function ProductsTab({ token }: Props) {
                 <button
                   type="button"
                   onClick={() => setEditingProduct(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-bold hover:bg-slate-50 transition-colors"
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-bold hover:bg-slate-50 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="px-5 py-2 rounded-xl bg-slate-900 text-white font-bold hover:bg-slate-800 transition-colors flex items-center gap-1.5"
+                  className="px-5 py-2 rounded-xl bg-slate-900 text-white font-bold hover:bg-slate-800 transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   {isSaving && (
                     <span className="material-symbols-outlined text-[16px] animate-spin">
@@ -412,7 +1138,7 @@ export default function ProductsTab({ token }: Props) {
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
+      {/* ================= DELETE PRODUCT CONFIRMATION MODAL ================= */}
       {deletingProduct && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 sm:p-8 text-center">
@@ -425,7 +1151,6 @@ export default function ProductsTab({ token }: Props) {
             <p className="text-xs text-slate-600 mt-2">
               Are you sure you want to permanently delete{" "}
               <strong className="text-slate-900">{deletingProduct.name}</strong> ({deletingProduct.code})?
-              This action cannot be undone.
             </p>
 
             <div className="mt-6 flex items-center justify-center gap-3">
@@ -433,7 +1158,7 @@ export default function ProductsTab({ token }: Props) {
                 type="button"
                 onClick={() => setDeletingProduct(null)}
                 disabled={isDeleting}
-                className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50"
+                className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
               >
                 Cancel
               </button>
@@ -441,7 +1166,7 @@ export default function ProductsTab({ token }: Props) {
                 type="button"
                 onClick={handleDeleteConfirm}
                 disabled={isDeleting}
-                className="px-5 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 flex items-center gap-1.5"
+                className="px-5 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 flex items-center gap-1.5 cursor-pointer"
               >
                 {isDeleting && (
                   <span className="material-symbols-outlined text-[14px] animate-spin">

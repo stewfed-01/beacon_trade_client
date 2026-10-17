@@ -536,20 +536,62 @@ export async function updateAdminProductStockApi(
 }
 
 /**
- * Create product (admin)
+ * Upload single asset (image, brand certificate, datasheet, or document) to Cloudinary
+ */
+export async function uploadAssetApi(
+  token: string,
+  file: File | Blob,
+  category: "certificates" | "brands" | "products" | "datasheets" | "projects" | "general" = "general",
+  customFilename?: string
+): Promise<{ success: boolean; asset?: any; mediaAsset?: any; fileAsset?: any; message?: string }> {
+  try {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("category", category);
+    if (customFilename) {
+      formData.append("customFilename", customFilename);
+    }
+
+    const res = await fetch(`${API_BASE}/api/upload`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+    });
+    const json = await res.json();
+    return {
+      success: res.ok && json.success,
+      asset: json.asset,
+      mediaAsset: json.mediaAsset,
+      fileAsset: json.fileAsset,
+      message: json.message,
+    };
+  } catch (error: any) {
+    return { success: false, message: error.message };
+  }
+}
+
+/**
+ * Create product (admin) - supports JSON or FormData with images/datasheet
  */
 export async function createAdminProductApi(
   token: string,
-  data: Record<string, any>
+  data: Record<string, any> | FormData
 ): Promise<{ success: boolean; data?: any; message?: string }> {
   try {
+    const isFormData = typeof FormData !== "undefined" && data instanceof FormData;
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${token}`,
+    };
+    if (!isFormData) {
+      headers["Content-Type"] = "application/json";
+    }
+
     const res = await fetch(`${API_BASE}/api/products`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(data),
+      headers,
+      body: isFormData ? data : JSON.stringify(data),
     });
     const json = await res.json();
     return { success: res.ok && json.success, data: json.data, message: json.message };
@@ -559,21 +601,26 @@ export async function createAdminProductApi(
 }
 
 /**
- * Update product details (admin)
+ * Update product details (admin) - supports JSON or FormData with images/datasheet
  */
 export async function updateAdminProductApi(
   token: string,
   id: string,
-  data: Record<string, any>
+  data: Record<string, any> | FormData
 ): Promise<{ success: boolean; data?: any; message?: string }> {
   try {
+    const isFormData = typeof FormData !== "undefined" && data instanceof FormData;
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${token}`,
+    };
+    if (!isFormData) {
+      headers["Content-Type"] = "application/json";
+    }
+
     const res = await fetch(`${API_BASE}/api/products/${id}`, {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(data),
+      headers,
+      body: isFormData ? data : JSON.stringify(data),
     });
     const json = await res.json();
     return { success: res.ok && json.success, data: json.data, message: json.message };
@@ -604,20 +651,25 @@ export async function deleteAdminProductApi(
 }
 
 /**
- * Create brand (admin)
+ * Create brand (admin) - supports JSON or FormData with logo/certificate
  */
 export async function createAdminBrandApi(
   token: string,
-  data: Record<string, any>
+  data: Record<string, any> | FormData
 ): Promise<{ success: boolean; data?: any; message?: string }> {
   try {
+    const isFormData = typeof FormData !== "undefined" && data instanceof FormData;
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${token}`,
+    };
+    if (!isFormData) {
+      headers["Content-Type"] = "application/json";
+    }
+
     const res = await fetch(`${API_BASE}/api/brands`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(data),
+      headers,
+      body: isFormData ? data : JSON.stringify(data),
     });
     const json = await res.json();
     return { success: res.ok && json.success, data: json.data, message: json.message };
@@ -627,21 +679,26 @@ export async function createAdminBrandApi(
 }
 
 /**
- * Update brand details (admin)
+ * Update brand details (admin) - supports JSON or FormData with logo/certificate
  */
 export async function updateAdminBrandApi(
   token: string,
   id: string,
-  data: Record<string, any>
+  data: Record<string, any> | FormData
 ): Promise<{ success: boolean; data?: any; message?: string }> {
   try {
+    const isFormData = typeof FormData !== "undefined" && data instanceof FormData;
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${token}`,
+    };
+    if (!isFormData) {
+      headers["Content-Type"] = "application/json";
+    }
+
     const res = await fetch(`${API_BASE}/api/brands/${id}`, {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(data),
+      headers,
+      body: isFormData ? data : JSON.stringify(data),
     });
     const json = await res.json();
     return { success: res.ok && json.success, data: json.data, message: json.message };

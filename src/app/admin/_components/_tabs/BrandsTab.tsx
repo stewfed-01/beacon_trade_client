@@ -2,7 +2,14 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { fetchBrands, updateAdminBrandApi, deleteAdminBrandApi } from "@/lib/api";
+import Image from "next/image";
+import {
+  fetchBrands,
+  createAdminBrandApi,
+  updateAdminBrandApi,
+  deleteAdminBrandApi,
+  uploadAssetApi,
+} from "@/lib/api";
 import { routes } from "@/lib/site";
 import type { BrandDTO } from "@/lib/types";
 
@@ -14,6 +21,27 @@ export default function BrandsTab({ token }: Props) {
   const [brands, setBrands] = useState<BrandDTO[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
+
+  // Add Brand modal state
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [addFormData, setAddFormData] = useState({
+    name: "",
+    displayName: "",
+    description: "",
+    website: "",
+    aliases: "",
+    sortOrder: 0,
+    showOnSite: true,
+    dealerProofStatus: "verified",
+    dealerProofIssuedBy: "",
+    dealerProofValidTill: "",
+  });
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [certFile, setCertFile] = useState<File | null>(null);
+  const [certPreviewName, setCertPreviewName] = useState<string | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
 
   // Edit brand state
   const [editingBrand, setEditingBrand] = useState<BrandDTO | null>(null);
@@ -24,11 +52,14 @@ export default function BrandsTab({ token }: Props) {
     showOnSite: true,
   });
   const [isSaving, setIsSaving] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
 
   // Delete brand state
   const [deletingBrand, setDeletingBrand] = useState<BrandDTO | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Feedback notifications
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   useEffect(() => {
     loadBrands();
@@ -40,6 +71,122 @@ export default function BrandsTab({ token }: Props) {
     setBrands(data);
     setIsLoading(false);
   }
+
+  // Handle logo file selection for new brand
+  const handleLogoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setLogoFile(file);
+      setLogoPreview(URL.createObjectURL(file));
+    }
+  };
+
+  // Handle certificate file selection (PDF or image)
+  const handleCertSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setCertFile(file);
+      setCertPreviewName(file.name);
+    }
+  };
+
+  // Reset add brand form
+  const resetAddForm = () => {
+    setAddFormData({
+      name: "",
+      displayName: "",
+      description: "",
+      website: "",
+      aliases: "",
+      sortOrder: 0,
+      showOnSite: true,
+      dealerProofStatus: "verified",
+      dealerProofIssuedBy: "",
+      dealerProofValidTill: "",
+    });
+    setLogoFile(null);
+    setLogoPreview(null);
+    setCertFile(null);
+    setCertPreviewName(null);
+  };
+
+  // Submit Add Brand
+  const handleCreateBrand = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!addFormData.name.trim()) {
+      setActionError("Official Brand Name is required.");
+      return;
+    }
+
+    setIsCreating(true);
+    setActionError(null);
+    setSuccessMessage(null);
+
+    try {
+      // 1. Upload logo if selected
+      let uploadedLogoAsset: any = undefined;
+      if (logoFile) {
+        const logoRes = await uploadAssetApi(token, logoFile, "brands");
+        if (logoRes.success && logoRes.mediaAsset) {
+          uploadedLogoAsset = logoRes.mediaAsset;
+        } else {
+          throw new Error(logoRes.message || "Failed to upload brand logo to Cloudinary");
+        }
+      }
+
+      // 2. Upload certificate document if selected
+      let uploadedCertAsset: any = undefined;
+      if (certFile) {
+        const certRes = await uploadAssetApi(token, certFile, "certificates");
+        if (certRes.success && certRes.fileAsset) {
+          uploadedCertAsset = certRes.fileAsset;
+        } else {
+          throw new Error(certRes.message || "Failed to upload brand certificate to Cloudinary");
+        }
+      }
+
+      // 3. Prepare payload
+      const aliasesArray = addFormData.aliases
+        ? addFormData.aliases
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [];
+
+      const payload: Record<string, any> = {
+        name: addFormData.name.trim(),
+        displayName: addFormData.displayName.trim() || addFormData.name.trim(),
+        description: addFormData.description.trim(),
+        website: addFormData.website.trim(),
+        aliases: aliasesArray,
+        sortOrder: Number(addFormData.sortOrder) || 0,
+        showOnSite: addFormData.showOnSite,
+        logo: uploadedLogoAsset,
+        dealerProof: {
+          status: addFormData.dealerProofStatus,
+          issuedBy: addFormData.dealerProofIssuedBy.trim() || undefined,
+          validTill: addFormData.dealerProofValidTill
+            ? new Date(addFormData.dealerProofValidTill).toISOString()
+            : undefined,
+          document: uploadedCertAsset,
+        },
+      };
+
+      const res = await createAdminBrandApi(token, payload);
+      if (res.success && res.data) {
+        setBrands((prev) => [res.data, ...prev]);
+        setSuccessMessage(`Brand "${res.data.displayName}" added successfully!`);
+        setIsAddModalOpen(false);
+        resetAddForm();
+      } else {
+        setActionError(res.message || "Failed to create brand.");
+      }
+    } catch (err: any) {
+      setActionError(err.message || "Failed to create brand.");
+    } finally {
+      setIsCreating(false);
+    }
+  };
 
   const handleOpenEdit = (brand: BrandDTO) => {
     setEditingBrand(brand);
@@ -71,6 +218,7 @@ export default function BrandsTab({ token }: Props) {
         prev.map((b) => (b.id === editingBrand.id ? { ...b, ...res.data } : b))
       );
       setEditingBrand(null);
+      setSuccessMessage("Brand updated successfully.");
     } else {
       setActionError(res.message || "Failed to update brand.");
     }
@@ -86,6 +234,7 @@ export default function BrandsTab({ token }: Props) {
     if (res.success) {
       setBrands((prev) => prev.filter((b) => b.id !== deletingBrand.id));
       setDeletingBrand(null);
+      setSuccessMessage("Brand deleted successfully.");
     } else {
       setActionError(res.message || "Failed to delete brand.");
     }
@@ -95,74 +244,265 @@ export default function BrandsTab({ token }: Props) {
   const filteredBrands = brands.filter(
     (b) =>
       b.displayName.toLowerCase().includes(search.toLowerCase()) ||
+      (b.name && b.name.toLowerCase().includes(search.toLowerCase())) ||
       (b.description && b.description.toLowerCase().includes(search.toLowerCase()))
   );
 
   return (
     <div>
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+      {/* Top Controls Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
         <div>
           <h2 className="font-headline-sm text-2xl font-bold uppercase text-slate-900 leading-tight">
             Authorized Brands ({brands.length})
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Verified manufacturer distributorships and dealer credentials.
+            Manage manufacturer partnerships, dealer certificates, and public catalog visibility.
           </p>
         </div>
 
-        {/* Search */}
-        <div className="max-w-sm w-full">
-          <input
-            type="text"
-            placeholder="Search brand name..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"
-          />
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Search Box */}
+          <div className="relative min-w-[220px] max-w-xs flex-1">
+            <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-slate-400">
+              search
+            </span>
+            <input
+              type="text"
+              placeholder="Search brands..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3.5 py-2 text-xs focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"
+            />
+          </div>
+
+          {/* View Toggle: Cards vs Table */}
+          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("cards")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                viewMode === "cards"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-500 hover:text-slate-900"
+              }`}
+              title="Card View"
+            >
+              <span className="material-symbols-outlined text-[16px]">grid_view</span>
+              <span>Cards</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                viewMode === "table"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-500 hover:text-slate-900"
+              }`}
+              title="Table View"
+            >
+              <span className="material-symbols-outlined text-[16px]">table_rows</span>
+              <span>Table</span>
+            </button>
+          </div>
+
+          {/* Add Brand Trigger Button */}
+          <button
+            type="button"
+            onClick={() => {
+              resetAddForm();
+              setIsAddModalOpen(true);
+              setActionError(null);
+            }}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-secondary hover:bg-secondary-fixed-dim text-slate-950 text-xs font-label-spec font-bold uppercase tracking-wider transition-all shadow-sm hover:shadow-md cursor-pointer shrink-0"
+          >
+            <span className="material-symbols-outlined text-[18px]">add</span>
+            <span>Add Brand</span>
+          </button>
         </div>
       </div>
 
-      {/* Global Error Banner */}
+      {/* Action Messages */}
       {actionError && (
         <div className="mb-4 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 flex items-center justify-between">
           <span className="flex items-center gap-1.5 font-medium">
             <span className="material-symbols-outlined text-[16px] text-rose-500">error</span>
             {actionError}
           </span>
-          <button onClick={() => setActionError(null)} className="text-rose-500 hover:text-rose-700">
+          <button onClick={() => setActionError(null)} className="text-rose-500 hover:text-rose-700 cursor-pointer">
             <span className="material-symbols-outlined text-[16px]">close</span>
           </button>
         </div>
       )}
 
-      {/* Brands Grid / Table */}
-      <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
-        {isLoading ? (
-          <div className="p-12 text-center text-slate-400 flex flex-col items-center gap-2">
-            <span className="material-symbols-outlined text-[32px] animate-spin text-secondary">
-              progress_activity
-            </span>
-            <span className="text-xs font-mono uppercase">Loading Brands...</span>
-          </div>
-        ) : filteredBrands.length === 0 ? (
-          <div className="p-12 text-center text-slate-400">
-            <span className="material-symbols-outlined text-[48px] text-slate-300">verified</span>
-            <p className="mt-2 text-sm text-slate-600 font-medium">
-              {search.trim()
-                ? "No brands found matching your search."
-                : "No authorized brands found in the database."}
-            </p>
-          </div>
-        ) : (
+      {successMessage && (
+        <div className="mb-4 rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800 flex items-center justify-between">
+          <span className="flex items-center gap-1.5 font-medium">
+            <span className="material-symbols-outlined text-[16px] text-emerald-600">check_circle</span>
+            {successMessage}
+          </span>
+          <button onClick={() => setSuccessMessage(null)} className="text-emerald-500 hover:text-emerald-700 cursor-pointer">
+            <span className="material-symbols-outlined text-[16px]">close</span>
+          </button>
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      {isLoading ? (
+        <div className="bg-white rounded-3xl border border-slate-200 p-16 text-center text-slate-400 flex flex-col items-center gap-2">
+          <span className="material-symbols-outlined text-[36px] animate-spin text-secondary">
+            progress_activity
+          </span>
+          <span className="text-xs font-mono uppercase tracking-wider">Loading Brands...</span>
+        </div>
+      ) : filteredBrands.length === 0 ? (
+        <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-slate-400">
+          <span className="material-symbols-outlined text-[48px] text-slate-300">verified</span>
+          <p className="mt-2 text-sm text-slate-600 font-medium">
+            {search.trim()
+              ? "No brands found matching your search."
+              : "No authorized brands found in database."}
+          </p>
+        </div>
+      ) : viewMode === "cards" ? (
+        /* ================= CARDS VIEW ================= */
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {filteredBrands.map((brand) => (
+            <div
+              key={brand.id}
+              className="bg-white rounded-3xl border border-slate-200 p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between group"
+            >
+              <div>
+                {/* Card Top: Logo / Avatar + Badges */}
+                <div className="flex items-start justify-between gap-3 mb-4">
+                  <div className="flex items-center gap-3">
+                    {brand.logoUrl ? (
+                      <div className="h-12 w-12 rounded-2xl bg-slate-50 border border-slate-200 p-1.5 flex items-center justify-center overflow-hidden shrink-0">
+                        <img
+                          src={brand.logoUrl}
+                          alt={brand.displayName}
+                          className="h-full w-full object-contain"
+                        />
+                      </div>
+                    ) : (
+                      <div className="h-12 w-12 rounded-2xl bg-slate-900 text-white font-bold text-sm flex items-center justify-center shrink-0 uppercase">
+                        {brand.displayName.substring(0, 2)}
+                      </div>
+                    )}
+                    <div>
+                      <h3 className="font-bold text-slate-900 text-base leading-snug">
+                        {brand.displayName}
+                      </h3>
+                      {brand.name && brand.name !== brand.displayName && (
+                        <p className="text-[11px] text-slate-400 font-mono">{brand.name}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {brand.showOnSite ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      <span>Live</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-slate-100 text-slate-600 shrink-0">
+                      <span>Hidden</span>
+                    </span>
+                  )}
+                </div>
+
+                {/* Description snippet */}
+                {brand.description && (
+                  <p className="text-xs text-slate-600 line-clamp-2 mb-4 leading-relaxed">
+                    {brand.description}
+                  </p>
+                )}
+
+                {/* Dealer Proof & SKU Info Pill */}
+                <div className="space-y-2 mb-5">
+                  <div className="p-2.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
+                    <span className="text-slate-500 font-mono text-[11px]">Catalog SKUs</span>
+                    <span className="font-mono font-bold text-slate-900">{brand.productCount} Products</span>
+                  </div>
+
+                  <div className="p-2.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
+                    <span className="text-slate-500 font-mono text-[11px]">Dealer Proof</span>
+                    {brand.dealerProof?.documentUrl ? (
+                      <a
+                        href={brand.dealerProof.documentUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-emerald-600 hover:text-emerald-700 font-bold text-[11px]"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">description</span>
+                        <span>View Certificate</span>
+                      </a>
+                    ) : brand.dealerProof?.status === "verified" ? (
+                      <span className="text-emerald-600 font-bold text-[11px]">Verified</span>
+                    ) : (
+                      <span className="text-slate-400 text-[11px]">Direct Supply</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Card Footer: Website Link & Action Buttons */}
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                {brand.website ? (
+                  <a
+                    href={brand.website}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-secondary hover:underline font-mono text-[11px] inline-flex items-center gap-0.5"
+                  >
+                    <span>Website</span>
+                    <span className="material-symbols-outlined text-[13px]">open_in_new</span>
+                  </a>
+                ) : (
+                  <span className="text-slate-300 text-xs font-mono">—</span>
+                )}
+
+                <div className="flex items-center gap-1.5">
+                  <Link
+                    href={routes.brand(brand.slug)}
+                    target="_blank"
+                    title="View Public Catalog Page"
+                    className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">visibility</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEdit(brand)}
+                    title="Edit Brand"
+                    className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeletingBrand(brand)}
+                    title="Delete Brand"
+                    className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:text-rose-800 hover:bg-rose-50 transition-colors cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">delete</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        /* ================= TABLE VIEW ================= */
+        <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-500 uppercase font-mono border-b border-slate-200">
                 <tr>
                   <th className="p-4">Brand</th>
-                  <th className="p-4">Authorization Status</th>
-                  <th className="p-4">Catalog Products</th>
-                  <th className="p-4">Dealer Proof</th>
+                  <th className="p-4">Visibility</th>
+                  <th className="p-4">Catalog SKUs</th>
+                  <th className="p-4">Dealer Certificate</th>
                   <th className="p-4">Website</th>
                   <th className="p-4 text-right">Actions</th>
                 </tr>
@@ -172,9 +512,15 @@ export default function BrandsTab({ token }: Props) {
                   <tr key={brand.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="p-4">
                       <div className="flex items-center gap-3">
-                        <div className="h-9 w-9 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center font-bold text-slate-700 text-xs shrink-0 uppercase">
-                          {brand.displayName.substring(0, 2)}
-                        </div>
+                        {brand.logoUrl ? (
+                          <div className="h-9 w-9 rounded-xl bg-slate-50 border border-slate-200 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                            <img src={brand.logoUrl} alt={brand.displayName} className="h-full w-full object-contain" />
+                          </div>
+                        ) : (
+                          <div className="h-9 w-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-xs shrink-0 uppercase">
+                            {brand.displayName.substring(0, 2)}
+                          </div>
+                        )}
                         <div>
                           <div className="font-bold text-slate-900 text-sm">{brand.displayName}</div>
                           {brand.name && brand.name !== brand.displayName && (
@@ -192,7 +538,7 @@ export default function BrandsTab({ token }: Props) {
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-slate-100 text-slate-600">
-                          <span>Standard</span>
+                          <span>Hidden</span>
                         </span>
                       )}
                     </td>
@@ -202,10 +548,20 @@ export default function BrandsTab({ token }: Props) {
                     </td>
 
                     <td className="p-4">
-                      {brand.dealerProof?.status === "verified" ? (
+                      {brand.dealerProof?.documentUrl ? (
+                        <a
+                          href={brand.dealerProof.documentUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-emerald-600 hover:text-emerald-700 font-bold text-xs"
+                        >
+                          <span className="material-symbols-outlined text-[16px]">description</span>
+                          <span>PDF Proof</span>
+                        </a>
+                      ) : brand.dealerProof?.status === "verified" ? (
                         <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold text-xs">
                           <span className="material-symbols-outlined text-[16px]">verified_user</span>
-                          <span>Verified Certificate</span>
+                          <span>Verified</span>
                         </span>
                       ) : (
                         <span className="text-slate-400 text-xs">Direct Supply</span>
@@ -230,28 +586,30 @@ export default function BrandsTab({ token }: Props) {
 
                     <td className="p-4 text-right">
                       <div className="inline-flex items-center gap-1.5">
+                        <Link
+                          href={routes.brand(brand.slug)}
+                          target="_blank"
+                          title="Preview Public Page"
+                          className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-all"
+                        >
+                          <span className="material-symbols-outlined text-[16px]">visibility</span>
+                        </Link>
                         <button
+                          type="button"
                           onClick={() => handleOpenEdit(brand)}
                           title="Edit Brand"
-                          className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-400 hover:bg-slate-50 transition-all"
+                          className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-all cursor-pointer"
                         >
                           <span className="material-symbols-outlined text-[16px]">edit</span>
                         </button>
                         <button
+                          type="button"
                           onClick={() => setDeletingBrand(brand)}
                           title="Delete Brand"
-                          className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:text-rose-800 hover:bg-rose-50 transition-all"
+                          className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:text-rose-800 hover:bg-rose-50 transition-all cursor-pointer"
                         >
                           <span className="material-symbols-outlined text-[16px]">delete</span>
                         </button>
-                        <Link
-                          href={routes.brand(brand.slug)}
-                          target="_blank"
-                          title="Preview Live Brand Page"
-                          className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-secondary hover:border-secondary transition-all"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">open_in_new</span>
-                        </Link>
                       </div>
                     </td>
                   </tr>
@@ -259,32 +617,274 @@ export default function BrandsTab({ token }: Props) {
               </tbody>
             </table>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* Edit Brand Modal */}
-      {editingBrand && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 sm:p-8 overflow-y-auto max-h-[90vh]">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
-              <div>
-                <h3 className="font-headline-sm text-lg font-bold uppercase text-slate-900">
-                  Edit Brand
-                </h3>
-                <span className="text-xs font-mono text-slate-400">ID: {editingBrand.id}</span>
+      {/* ================= ADD BRAND MODAL ================= */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-xl bg-white rounded-3xl shadow-2xl p-6 sm:p-8 my-8 relative">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[20px]">verified</span>
+                </div>
+                <div>
+                  <h3 className="font-headline-sm text-lg font-bold uppercase text-slate-900">
+                    Add Authorized Brand
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Register a new manufacturer brand with Cloudinary logo &amp; certificate
+                  </p>
+                </div>
               </div>
               <button
-                onClick={() => setEditingBrand(null)}
-                className="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition-colors"
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[18px]">close</span>
+                <span className="material-symbols-outlined text-[20px]">close</span>
               </button>
             </div>
 
-            <form onSubmit={handleSaveEdit} className="space-y-4 text-xs font-body-md">
+            <form onSubmit={handleCreateBrand} className="mt-5 space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Official Internal Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. McCoy Soudal"
+                    value={addFormData.name}
+                    onChange={(e) => setAddFormData({ ...addFormData, name: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Visitor Display Name
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Soudal &amp; McCoy"
+                    value={addFormData.displayName}
+                    onChange={(e) => setAddFormData({ ...addFormData, displayName: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Website URL
+                  </label>
+                  <input
+                    type="url"
+                    placeholder="https://..."
+                    value={addFormData.website}
+                    onChange={(e) => setAddFormData({ ...addFormData, website: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Sort Order
+                  </label>
+                  <input
+                    type="number"
+                    value={addFormData.sortOrder}
+                    onChange={(e) => setAddFormData({ ...addFormData, sortOrder: Number(e.target.value) || 0 })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Brand Display Name *
+                  Search Aliases (comma-separated)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. soudal, mccoy, silirub, soudabond"
+                  value={addFormData.aliases}
+                  onChange={(e) => setAddFormData({ ...addFormData, aliases: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                />
+              </div>
+
+              {/* CLOUDINARY LOGO UPLOAD */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <label className="block font-bold text-slate-800 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                  <span>Brand Logo (Cloudinary)</span>
+                  <span className="text-[10px] text-slate-400 font-mono">PNG, JPG, SVG, WebP</span>
+                </label>
+                <div className="flex items-center gap-3">
+                  {logoPreview ? (
+                    <div className="relative h-14 w-14 rounded-xl border border-slate-300 p-1 bg-white flex items-center justify-center overflow-hidden shrink-0">
+                      <img src={logoPreview} alt="Preview" className="h-full w-full object-contain" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLogoFile(null);
+                          setLogoPreview(null);
+                        }}
+                        className="absolute top-0.5 right-0.5 bg-rose-600 text-white rounded-full h-4 w-4 flex items-center justify-center text-[10px]"
+                        title="Remove logo"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="h-14 w-14 rounded-xl border border-dashed border-slate-300 bg-white flex items-center justify-center text-slate-400 shrink-0">
+                      <span className="material-symbols-outlined text-[24px]">add_photo_alternate</span>
+                    </div>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleLogoSelect}
+                    className="text-xs file:mr-2.5 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white hover:file:bg-slate-800 cursor-pointer"
+                  />
+                </div>
+              </div>
+
+              {/* CLOUDINARY CERTIFICATE UPLOAD */}
+              <div className="p-3.5 rounded-2xl bg-amber-50/50 border border-amber-200/80">
+                <label className="block font-bold text-amber-950 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                  <span>Dealer Authorization Certificate (Cloudinary)</span>
+                  <span className="text-[10px] text-amber-700 font-mono">PDF or Scanned Doc</span>
+                </label>
+                
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-2.5">
+                  <div>
+                    <span className="text-[10px] font-mono font-bold text-amber-800 uppercase block mb-1">
+                      Certificate Issued By
+                    </span>
+                    <input
+                      type="text"
+                      placeholder="e.g. McCoy Soudal India Pvt Ltd"
+                      value={addFormData.dealerProofIssuedBy}
+                      onChange={(e) => setAddFormData({ ...addFormData, dealerProofIssuedBy: e.target.value })}
+                      className="w-full rounded-xl border border-amber-200 bg-white px-3 py-1.5 text-xs focus:border-secondary focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-mono font-bold text-amber-800 uppercase block mb-1">
+                      Valid Till Date
+                    </span>
+                    <input
+                      type="date"
+                      value={addFormData.dealerProofValidTill}
+                      onChange={(e) => setAddFormData({ ...addFormData, dealerProofValidTill: e.target.value })}
+                      className="w-full rounded-xl border border-amber-200 bg-white px-3 py-1.5 text-xs font-mono focus:border-secondary focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  {certPreviewName ? (
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-amber-300 text-amber-900 font-mono text-[11px]">
+                      <span className="material-symbols-outlined text-[16px] text-amber-600">picture_as_pdf</span>
+                      <span className="truncate max-w-[180px]">{certPreviewName}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCertFile(null);
+                          setCertPreviewName(null);
+                        }}
+                        className="text-rose-500 font-bold ml-1 hover:text-rose-700 cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ) : null}
+                  <input
+                    type="file"
+                    accept=".pdf,application/pdf,image/*"
+                    onChange={handleCertSelect}
+                    className="text-xs file:mr-2.5 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-amber-600 file:text-white hover:file:bg-amber-700 cursor-pointer"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <input
+                  type="checkbox"
+                  id="addBrandShowOnSite"
+                  checked={addFormData.showOnSite}
+                  onChange={(e) => setAddFormData({ ...addFormData, showOnSite: e.target.checked })}
+                  className="rounded border-slate-300 text-secondary focus:ring-secondary h-4 w-4"
+                />
+                <label htmlFor="addBrandShowOnSite" className="font-bold text-slate-700 cursor-pointer">
+                  Authorized Stockist Partner (Visible on public marquees &amp; brand filter)
+                </label>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Brand Description
+                </label>
+                <textarea
+                  rows={2}
+                  value={addFormData.description}
+                  onChange={(e) => setAddFormData({ ...addFormData, description: e.target.value })}
+                  placeholder="Overview of products, warranty terms, and authorized supply..."
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                />
+              </div>
+
+              <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(false)}
+                  disabled={isCreating}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-bold hover:bg-slate-50 transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCreating}
+                  className="px-5 py-2 rounded-xl bg-secondary hover:bg-secondary-fixed-dim text-slate-950 font-bold transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+                >
+                  {isCreating && (
+                    <span className="material-symbols-outlined text-[16px] animate-spin">
+                      progress_activity
+                    </span>
+                  )}
+                  <span>{isCreating ? "Uploading & Creating..." : "Create Brand"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= EDIT BRAND MODAL ================= */}
+      {editingBrand && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 sm:p-8">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <h3 className="font-headline-sm text-lg font-bold uppercase text-slate-900">
+                Edit Brand: {editingBrand.displayName}
+              </h3>
+              <button
+                onClick={() => setEditingBrand(null)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[20px]">close</span>
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="mt-6 space-y-4 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Display Name
                 </label>
                 <input
                   type="text"
@@ -338,14 +938,14 @@ export default function BrandsTab({ token }: Props) {
                 <button
                   type="button"
                   onClick={() => setEditingBrand(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-bold hover:bg-slate-50 transition-colors"
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-bold hover:bg-slate-50 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="px-5 py-2 rounded-xl bg-slate-900 text-white font-bold hover:bg-slate-800 transition-colors flex items-center gap-1.5"
+                  className="px-5 py-2 rounded-xl bg-slate-900 text-white font-bold hover:bg-slate-800 transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   {isSaving && (
                     <span className="material-symbols-outlined text-[16px] animate-spin">
@@ -360,7 +960,7 @@ export default function BrandsTab({ token }: Props) {
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
+      {/* ================= DELETE BRAND CONFIRMATION MODAL ================= */}
       {deletingBrand && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 sm:p-8 text-center">
@@ -385,7 +985,7 @@ export default function BrandsTab({ token }: Props) {
                 type="button"
                 onClick={() => setDeletingBrand(null)}
                 disabled={isDeleting}
-                className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50"
+                className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
               >
                 Cancel
               </button>
@@ -393,7 +993,7 @@ export default function BrandsTab({ token }: Props) {
                 type="button"
                 onClick={handleDeleteConfirm}
                 disabled={isDeleting}
-                className="px-5 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 flex items-center gap-1.5"
+                className="px-5 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 flex items-center gap-1.5 cursor-pointer"
               >
                 {isDeleting && (
                   <span className="material-symbols-outlined text-[14px] animate-spin">

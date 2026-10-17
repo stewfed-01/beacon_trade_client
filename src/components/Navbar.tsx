@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuote } from "./QuoteContext";
 import { useCompany } from "./CompanyContext";
-import { routes } from "@/lib/site";
+import { site, routes, waLink } from "@/lib/site";
 
 const TRADE_NAV_LINKS = [
   { label: "Products", href: routes.products },
@@ -32,6 +32,32 @@ export default function Navbar() {
   const { quoteCount } = useQuote();
   const { isIndia, companyName, companySubtitle, homeHref, switchCompany } = useCompany();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  // Dynamic Top Strip Popover Modals
+  const [activeTopModal, setActiveTopModal] = useState<"email" | "phone" | "location" | null>(null);
+  const [copiedItem, setCopiedItem] = useState<string | null>(null);
+
+  // Close modal when pressing Escape
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActiveTopModal(null);
+    };
+    if (activeTopModal) {
+      window.addEventListener("keydown", handleKeyDown);
+    }
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeTopModal]);
+
+  // Copy helper with 2.5s visual feedback
+  const handleCopy = async (text: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedItem(key);
+      setTimeout(() => setCopiedItem(null), 2500);
+    } catch (err) {
+      console.error("Failed to copy to clipboard:", err);
+    }
+  };
 
   const navLinks = isIndia ? INDIA_NAV_LINKS : TRADE_NAV_LINKS;
   const switchTarget = isIndia ? routes.trade : routes.india;
@@ -81,41 +107,359 @@ export default function Navbar() {
             </Link>
           </div>
 
-          {/* Contact Details (Icons on Mobile, Text on Desktop) */}
-          <div className="flex items-center gap-2 sm:gap-4 lg:gap-6 font-label-spec tracking-wider shrink-0 justify-end flex-nowrap">
-            {/* Email Icon / Link */}
-            <a
-              href="mailto:info@beacontrade.in"
-              className="flex items-center gap-1 hover:text-secondary text-white/90 transition-colors shrink-0"
-              title="Email: info@beacontrade.in"
+          {/* Contact Details Trigger Buttons */}
+          <div className="flex items-center gap-1 sm:gap-2 lg:gap-3 font-label-spec tracking-wider shrink-0 justify-end flex-nowrap">
+            {/* Email Trigger */}
+            <button
+              type="button"
+              onClick={() => setActiveTopModal(activeTopModal === "email" ? null : "email")}
+              className={`flex items-center gap-1 px-2 py-0.5 rounded-lg transition-all shrink-0 cursor-pointer ${
+                activeTopModal === "email"
+                  ? "bg-white/25 text-secondary shadow-xs font-bold"
+                  : "text-white/90 hover:text-secondary hover:bg-white/10"
+              }`}
+              title="Click for official email channels"
+              aria-expanded={activeTopModal === "email"}
             >
               <span className="material-symbols-outlined text-[13px] sm:text-[14px]">mail</span>
               <span className="hidden md:inline">info@beacontrade.in</span>
-            </a>
+              <span className="material-symbols-outlined text-[12px] opacity-70">
+                {activeTopModal === "email" ? "expand_less" : "expand_more"}
+              </span>
+            </button>
 
-            {/* Phone Call Link */}
-            <a
-              href="tel:+912227784090"
-              className="flex items-center gap-1 hover:text-secondary text-white transition-colors shrink-0 font-mono font-medium"
-              title="Call: +91 22 2778 4090"
+            {/* Phone Trigger */}
+            <button
+              type="button"
+              onClick={() => setActiveTopModal(activeTopModal === "phone" ? null : "phone")}
+              className={`flex items-center gap-1 px-2 py-0.5 rounded-lg transition-all shrink-0 font-mono font-medium cursor-pointer ${
+                activeTopModal === "phone"
+                  ? "bg-white/25 text-secondary shadow-xs font-bold"
+                  : "text-white hover:text-secondary hover:bg-white/10"
+              }`}
+              title="Click for direct phone & WhatsApp desk"
+              aria-expanded={activeTopModal === "phone"}
             >
               <span className="material-symbols-outlined text-[13px] sm:text-[14px] text-secondary">call</span>
               <span className="hidden sm:inline">+91 22 2778 4090</span>
               <span className="sm:hidden text-[9px] font-bold">Call</span>
-            </a>
+              <span className="material-symbols-outlined text-[12px] opacity-70">
+                {activeTopModal === "phone" ? "expand_less" : "expand_more"}
+              </span>
+            </button>
 
-            {/* Location */}
-            <div
-              className="flex items-center gap-1 hover:text-secondary text-white/85 transition-colors shrink-0 cursor-default"
-              title="Turbhe MIDC, Navi Mumbai"
+            {/* Location Trigger */}
+            <button
+              type="button"
+              onClick={() => setActiveTopModal(activeTopModal === "location" ? null : "location")}
+              className={`flex items-center gap-1 px-2 py-0.5 rounded-lg transition-all shrink-0 cursor-pointer ${
+                activeTopModal === "location"
+                  ? "bg-white/25 text-secondary shadow-xs font-bold"
+                  : "text-white/85 hover:text-secondary hover:bg-white/10"
+              }`}
+              title="Click for warehouse address & Google Maps"
+              aria-expanded={activeTopModal === "location"}
             >
               <span className="material-symbols-outlined text-[13px] sm:text-[14px] text-slate-300">location_on</span>
               <span className="hidden xl:inline">Turbhe MIDC, Navi Mumbai</span>
               <span className="hidden md:inline xl:hidden">Navi Mumbai</span>
-            </div>
+              <span className="material-symbols-outlined text-[12px] opacity-70">
+                {activeTopModal === "location" ? "expand_less" : "expand_more"}
+              </span>
+            </button>
           </div>
         </div>
       </div>
+
+      {/* Interactive Top Popover Modals */}
+      <AnimatePresence>
+        {activeTopModal && (
+          <div className="fixed inset-0 z-50 pointer-events-none flex items-start justify-end p-2.5 sm:p-4 pt-10 sm:pt-12">
+            {/* Click-outside Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setActiveTopModal(null)}
+              className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs pointer-events-auto cursor-pointer"
+              aria-hidden="true"
+            />
+
+            {/* Modal Card */}
+            <motion.div
+              initial={{ opacity: 0, y: -10, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -10, scale: 0.96 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="relative z-10 w-[calc(100vw-1.25rem)] max-w-sm sm:max-w-md bg-slate-950/95 backdrop-blur-2xl text-white rounded-3xl border border-white/20 shadow-[0_20px_50px_rgba(0,0,0,0.6)] p-5 sm:p-6 pointer-events-auto overflow-hidden mr-0 sm:mr-4 md:mr-10"
+            >
+              {/* Top Accent Gradient Line */}
+              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-secondary via-blue-400 to-emerald-400" />
+
+              {/* Close Button */}
+              <button
+                onClick={() => setActiveTopModal(null)}
+                className="absolute top-4 right-4 h-7 w-7 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                aria-label="Close popup"
+              >
+                <span className="material-symbols-outlined text-[18px]">close</span>
+              </button>
+
+              {/* 1. EMAIL MODAL */}
+              {activeTopModal === "email" && (
+                <div>
+                  <div className="flex items-center gap-3 mb-4 pr-6">
+                    <div className="h-10 w-10 rounded-2xl bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0 border border-blue-500/30">
+                      <span className="material-symbols-outlined text-[20px]">mail</span>
+                    </div>
+                    <div>
+                      <h4 className="font-headline-sm text-sm sm:text-base font-bold uppercase text-white tracking-wide">
+                        Official Email Desks
+                      </h4>
+                      <p className="text-[11px] text-slate-400">Direct channels for sales, RFQs, and support</p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5 mb-5">
+                    {/* Primary Email */}
+                    <div className="p-3 rounded-2xl bg-white/5 border border-white/10 hover:border-white/20 transition-colors">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-[10px] uppercase font-mono font-bold text-slate-400">
+                          General Inquiries &amp; Catalogues
+                        </span>
+                        <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1 font-bold">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                          Mon-Sat
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs sm:text-sm font-bold text-white selection:bg-secondary">
+                          {site.email}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(site.email, "primary_email")}
+                          className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 shrink-0"
+                        >
+                          <span className="material-symbols-outlined text-[13px]">
+                            {copiedItem === "primary_email" ? "check" : "content_copy"}
+                          </span>
+                          <span>{copiedItem === "primary_email" ? "Copied!" : "Copy"}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Secondary Email (Sales / RFQ) */}
+                    <div className="p-3 rounded-2xl bg-white/5 border border-white/10 hover:border-white/20 transition-colors">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-[10px] uppercase font-mono font-bold text-slate-400">
+                          RFQ Quotes &amp; Purchase Orders
+                        </span>
+                        <span className="text-[10px] font-mono text-secondary font-bold">Fast Response</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs sm:text-sm font-bold text-white selection:bg-secondary">
+                          sales@beacontrade.in
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy("sales@beacontrade.in", "sales_email")}
+                          className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 shrink-0"
+                        >
+                          <span className="material-symbols-outlined text-[13px]">
+                            {copiedItem === "sales_email" ? "check" : "content_copy"}
+                          </span>
+                          <span>{copiedItem === "sales_email" ? "Copied!" : "Copy"}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={`mailto:${site.email}?subject=Inquiry%20from%20Beacon%20Trade%20Website`}
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-secondary hover:bg-secondary-fixed-dim text-slate-950 text-xs font-label-spec font-bold uppercase tracking-wider text-center transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">send</span>
+                      <span>Send Email</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(`${site.email}, sales@beacontrade.in`, "both_emails")}
+                      className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      {copiedItem === "both_emails" ? "Copied All!" : "Copy All"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* 2. PHONE MODAL */}
+              {activeTopModal === "phone" && (
+                <div>
+                  <div className="flex items-center gap-3 mb-4 pr-6">
+                    <div className="h-10 w-10 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/30">
+                      <span className="material-symbols-outlined text-[20px]">call</span>
+                    </div>
+                    <div>
+                      <h4 className="font-headline-sm text-sm sm:text-base font-bold uppercase text-white tracking-wide">
+                        Call &amp; WhatsApp Desk
+                      </h4>
+                      <p className="text-[11px] text-slate-400">Speak directly with dispatch or technical consultants</p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5 mb-5">
+                    {/* Main Landline */}
+                    <div className="p-3 rounded-2xl bg-white/5 border border-white/10 hover:border-white/20 transition-colors">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-[10px] uppercase font-mono font-bold text-slate-400">
+                          Office &amp; Dispatch Line
+                        </span>
+                        <span className="text-[10px] font-mono text-emerald-400 font-bold flex items-center gap-1">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                          Live
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-sm sm:text-base font-bold text-white tracking-wider">
+                          {site.phone.display}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(site.phone.display, "landline")}
+                          className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 shrink-0"
+                        >
+                          <span className="material-symbols-outlined text-[13px]">
+                            {copiedItem === "landline" ? "check" : "content_copy"}
+                          </span>
+                          <span>{copiedItem === "landline" ? "Copied!" : "Copy"}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* WhatsApp */}
+                    <div className="p-3 rounded-2xl bg-white/5 border border-white/10 hover:border-white/20 transition-colors">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-[10px] uppercase font-mono font-bold text-slate-400">
+                          WhatsApp Business Desk
+                        </span>
+                        <span className="text-[10px] font-mono text-emerald-400 font-bold">Fast Quotes</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-sm sm:text-base font-bold text-emerald-400 tracking-wider">
+                          +91 98200 45678
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy("+91 98200 45678", "whatsapp")}
+                          className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 shrink-0"
+                        >
+                          <span className="material-symbols-outlined text-[13px]">
+                            {copiedItem === "whatsapp" ? "check" : "content_copy"}
+                          </span>
+                          <span>{copiedItem === "whatsapp" ? "Copied!" : "Copy"}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Hours */}
+                    <div className="p-2 rounded-xl bg-white/[0.04] text-[10px] sm:text-[11px] text-slate-400 flex items-center justify-between font-mono">
+                      <span>Mon – Fri: 08:30 – 19:30</span>
+                      <span>Sat: 09:00 – 17:00 IST</span>
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <a
+                      href={site.phone.tel}
+                      className="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-label-spec font-bold uppercase tracking-wider text-center transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">call</span>
+                      <span>Call Now</span>
+                    </a>
+                    <a
+                      href={waLink("Hello Beacon Trade, I am looking for product consultation and quotes.")}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-label-spec font-bold uppercase tracking-wider text-center transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">chat</span>
+                      <span>WhatsApp</span>
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {/* 3. LOCATION MODAL */}
+              {activeTopModal === "location" && (
+                <div>
+                  <div className="flex items-center gap-3 mb-4 pr-6">
+                    <div className="h-10 w-10 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/30">
+                      <span className="material-symbols-outlined text-[20px]">location_on</span>
+                    </div>
+                    <div>
+                      <h4 className="font-headline-sm text-sm sm:text-base font-bold uppercase text-white tracking-wide">
+                        Warehouse &amp; Dispatch Hub
+                      </h4>
+                      <p className="text-[11px] text-slate-400">Navi Mumbai Central Distribution Centre</p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5 mb-5">
+                    {/* Address Box */}
+                    <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10">
+                      <span className="text-[10px] uppercase font-mono font-bold text-slate-400 block mb-1">
+                        Physical Distribution Hub
+                      </span>
+                      <p className="text-xs sm:text-sm font-semibold text-white leading-relaxed">
+                        {site.address}
+                      </p>
+                      <div className="mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400 font-mono">
+                        <span>Landmark: Near Turbhe Naka</span>
+                        <span className="text-emerald-400 font-bold">Daily Dispatch</span>
+                      </div>
+                    </div>
+
+                    {/* Coverage pill */}
+                    <div className="p-2.5 rounded-xl bg-white/[0.04] text-[11px] text-slate-300 flex items-center gap-2">
+                      <span className="material-symbols-outlined text-[15px] text-secondary shrink-0">local_shipping</span>
+                      <span className="text-[11px] leading-snug">Same-day delivery across Mumbai, Navi Mumbai, Thane &amp; Pune</span>
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                        "Beacon Trade " + site.address
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-secondary hover:bg-secondary-fixed-dim text-slate-950 text-xs font-label-spec font-bold uppercase tracking-wider text-center transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">map</span>
+                      <span>Open in Maps</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(site.address, "address")}
+                      className="py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">
+                        {copiedItem === "address" ? "check" : "content_copy"}
+                      </span>
+                      <span>{copiedItem === "address" ? "Copied!" : "Copy Address"}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Main Glassmorphic Navigation Bar */}
       <div className="w-full bg-primary-container/40 backdrop-blur-xl shadow-[0_4px_30px_rgba(5,19,44,0.4)] border-b border-black/5">
