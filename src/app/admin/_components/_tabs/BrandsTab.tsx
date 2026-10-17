@@ -11,6 +11,7 @@ import {
 } from "@/lib/api";
 import { routes } from "@/lib/site";
 import type { BrandDTO } from "@/lib/types";
+import BrandLogoImage from "@/components/BrandLogoImage";
 
 interface Props {
   token: string;
@@ -743,19 +744,15 @@ export default function BrandsTab({ token }: Props) {
                 {/* Card Top: Logo / Avatar + Badges */}
                 <div className="flex items-start justify-between gap-3 mb-4">
                   <div className="flex items-center gap-3">
-                    {brand.logoUrl ? (
-                      <div className="h-12 w-12 rounded-2xl bg-slate-50 border border-slate-200 p-1.5 flex items-center justify-center overflow-hidden shrink-0">
-                        <img
-                          src={brand.logoUrl}
-                          alt={brand.displayName}
-                          className="h-full w-full object-contain"
-                        />
-                      </div>
-                    ) : (
-                      <div className="h-12 w-12 rounded-2xl bg-slate-900 text-white font-bold text-sm flex items-center justify-center shrink-0 uppercase">
-                        {brand.displayName.substring(0, 2)}
-                      </div>
-                    )}
+                    <div className="h-12 w-12 rounded-2xl bg-slate-50 border border-slate-200 p-1.5 flex items-center justify-center overflow-hidden shrink-0">
+                      <BrandLogoImage
+                        brandName={brand.displayName}
+                        brandSlug={brand.slug}
+                        cloudinaryUrl={brand.logoUrl}
+                        className="h-full w-full object-contain"
+                        fallbackTextClassName="font-bold text-xs uppercase text-slate-800"
+                      />
+                    </div>
                     <div>
                       <h3 className="font-bold text-slate-900 text-base leading-snug">
                         {brand.displayName}
@@ -879,15 +876,15 @@ export default function BrandsTab({ token }: Props) {
                   <tr key={brand.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="p-4">
                       <div className="flex items-center gap-3">
-                        {brand.logoUrl ? (
-                          <div className="h-9 w-9 rounded-xl bg-slate-50 border border-slate-200 p-1 flex items-center justify-center shrink-0 overflow-hidden">
-                            <img src={brand.logoUrl} alt={brand.displayName} className="h-full w-full object-contain" />
-                          </div>
-                        ) : (
-                          <div className="h-9 w-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-xs shrink-0 uppercase">
-                            {brand.displayName.substring(0, 2)}
-                          </div>
-                        )}
+                        <div className="h-9 w-9 rounded-xl bg-slate-50 border border-slate-200 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                          <BrandLogoImage
+                            brandName={brand.displayName}
+                            brandSlug={brand.slug}
+                            cloudinaryUrl={brand.logoUrl}
+                            className="h-full w-full object-contain"
+                            fallbackTextClassName="font-bold text-[10px] uppercase text-slate-800"
+                          />
+                        </div>
                         <div>
                           <div className="font-bold text-slate-900 text-sm">{brand.displayName}</div>
                           {brand.name && brand.name !== brand.displayName && (

@@ -5,40 +5,14 @@ import Link from "next/link";
 import ProductCard from "@/components/ProductCard";
 import { routes, waLink } from "@/lib/site";
 import type { BrandDTO, ProductDTO } from "@/lib/types";
+import BrandLogoImage from "@/components/BrandLogoImage";
 
 interface Props {
   brand: BrandDTO;
   products: ProductDTO[];
 }
 
-const BRAND_LOGOS: Record<string, string> = {
-  "3m": "/threeM.png",
-  "dow": "/dow.png",
-  "dowsil": "/dow.png",
-  "boss": "/boss.png",
-  "mccoy-soudal": "/mccoy_soudal.png",
-  "mccoy": "/mccoy_soudal.png",
-  "soudal": "/soudal.png",
-  "enox": "/enox.png",
-  "hilti": "/hiltilogo.svg",
-  "fischer": "/fisher.png",
-  "alstrong": "/alstrong.png",
-  "timex": "/timexbond.png",
-};
-
-function getBrandLogo(name: string): string | null {
-  const lower = name.toLowerCase().trim();
-  if (lower.includes("mccoy")) return "/mccoy_soudal.png";
-  if (lower.includes("soudal")) return "/soudal.png";
-  for (const [key, path] of Object.entries(BRAND_LOGOS)) {
-    if (lower.includes(key)) return path;
-  }
-  return null;
-}
-
 export default function BrandDetailClient({ brand, products }: Props) {
-  const logoSrc = brand.logoUrl || getBrandLogo(brand.displayName);
-
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 md:px-margin">
       {/* Breadcrumbs */}
@@ -60,15 +34,14 @@ export default function BrandDetailClient({ brand, products }: Props) {
             </span>
           </div>
 
-          {logoSrc && (
-            <div className="h-16 mb-4 flex items-center">
-              <img
-                src={logoSrc}
-                alt={`${brand.displayName} logo`}
-                className="max-h-14 w-auto max-w-[200px] object-contain mix-blend-multiply"
-              />
-            </div>
-          )}
+          <div className="h-16 mb-4 flex items-center">
+            <BrandLogoImage
+              brandName={brand.displayName}
+              brandSlug={brand.slug}
+              cloudinaryUrl={brand.logoUrl}
+              className="max-h-14 w-auto max-w-[200px] object-contain mix-blend-multiply"
+            />
+          </div>
 
           <h1 className="font-headline-xl text-[36px] sm:text-[48px] font-bold uppercase tracking-tight text-slate-900 leading-none">
             {brand.displayName}

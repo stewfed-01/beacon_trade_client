@@ -6,81 +6,59 @@ import { motion } from "framer-motion";
 import { routes } from "@/lib/site";
 import { fetchBrands } from "@/lib/api";
 import type { BrandDTO } from "@/lib/types";
+import BrandLogoImage, { getLocalBrandLogo } from "@/components/BrandLogoImage";
 
-type BrandDisplay = { name: string; logo: string; slug: string };
+type BrandDisplay = { name: string; logo?: string; slug: string };
 
-const BRAND_LOGOS: Record<string, string> = {
-  "3m": "/threeM.png",
-  "dow": "/dow.png",
-  "dowsil": "/dow.png",
-  "boss": "/boss.png",
-  "mccoy-soudal": "/mccoy_soudal.png",
-  "mccoy": "/mccoy_soudal.png",
-  "soudal": "/soudal.png",
-  "enox": "/enox.png",
-  "hilti": "/hiltilogo.svg",
-  "fischer": "/fisher.png",
-  "alstrong": "/alstrong.png",
-  "timex": "/timexbond.png",
-};
-
-function getBrandLogo(name: string): string | null {
-  const lower = name.toLowerCase().trim();
-  if (lower.includes("mccoy")) return "/mccoy_soudal.png";
-  if (lower.includes("soudal")) return "/soudal.png";
-  for (const [key, path] of Object.entries(BRAND_LOGOS)) {
-    if (lower.includes(key)) return path;
-  }
-  return null;
-}
+const DEFAULT_INITIAL_BRANDS: BrandDisplay[] = [
+  { name: "DOWSIL™", slug: "dow" },
+  { name: "3M", slug: "3m" },
+  { name: "BOSS", slug: "boss" },
+  { name: "McCoy Soudal", slug: "mccoy-soudal" },
+  { name: "Soudal", slug: "soudal" },
+  { name: "Hilti", slug: "hilti" },
+  { name: "Fischer", slug: "fischer" },
+  { name: "Enox", slug: "enox" },
+  { name: "Alstrong", slug: "alstrong" },
+  { name: "Timex Bond", slug: "timex" },
+];
 
 function BrandItem({ brand }: { brand: BrandDisplay }) {
-  const [hasError, setHasError] = useState(false);
-
   return (
     <Link
       href={routes.brand(brand.slug)}
       className="flex h-16 shrink-0 items-center px-8 sm:px-10 transition-transform duration-200 hover:scale-110 active:scale-95 group cursor-pointer"
       title={`View ${brand.name} Products & Brand Certificate`}
     >
-      {!hasError && brand.logo ? (
-        <img
-          src={brand.logo}
-          alt={`${brand.name} logo`}
-          className="h-10 sm:h-11 max-w-[160px] w-auto object-contain mix-blend-multiply opacity-85 transition-all duration-300 group-hover:opacity-100 drop-shadow-sm"
-          onError={() => setHasError(true)}
-        />
-      ) : (
-        <span className="font-headline-sm text-headline-sm font-semibold uppercase tracking-wider text-slate-700 group-hover:text-secondary">
-          {brand.name}
-        </span>
-      )}
+      <BrandLogoImage
+        brandName={brand.name}
+        brandSlug={brand.slug}
+        cloudinaryUrl={brand.logo}
+        className="h-10 sm:h-11 max-w-[160px] w-auto object-contain mix-blend-multiply opacity-85 transition-all duration-300 group-hover:opacity-100 drop-shadow-sm"
+      />
     </Link>
   );
 }
 
 export default function BrandMarquee() {
-  const [brands, setBrands] = useState<BrandDisplay[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [brands, setBrands] = useState<BrandDisplay[]>(DEFAULT_INITIAL_BRANDS);
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
     async function load() {
-      setIsLoading(true);
       try {
         const data = await fetchBrands();
-        if (isMounted) {
+        if (isMounted && Array.isArray(data) && data.length > 0) {
           const list: BrandDisplay[] = data.map((b: BrandDTO) => ({
-            name: b.displayName,
-            logo: b.logoUrl || getBrandLogo(b.displayName) || "",
+            name: b.displayName || b.name || "Brand",
+            logo: b.logoUrl,
             slug: b.slug,
           }));
           setBrands(list);
         }
       } catch (err) {
         console.error("Failed to load brands for marquee:", err);
-      } finally {
-        if (isMounted) setIsLoading(false);
       }
     }
     load();

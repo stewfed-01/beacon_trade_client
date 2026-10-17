@@ -4,34 +4,10 @@ import React from "react";
 import Link from "next/link";
 import { routes } from "@/lib/site";
 import type { BrandDTO } from "@/lib/types";
+import BrandLogoImage from "@/components/BrandLogoImage";
 
 interface Props {
   brands: BrandDTO[];
-}
-
-const BRAND_LOGOS: Record<string, string> = {
-  "3m": "/threeM.png",
-  "dow": "/dow.png",
-  "dowsil": "/dow.png",
-  "boss": "/boss.png",
-  "mccoy-soudal": "/mccoy_soudal.png",
-  "mccoy": "/mccoy_soudal.png",
-  "soudal": "/soudal.png",
-  "enox": "/enox.png",
-  "hilti": "/hiltilogo.svg",
-  "fischer": "/fisher.png",
-  "alstrong": "/alstrong.png",
-  "timex": "/timexbond.png",
-};
-
-function getBrandLogo(name: string): string | null {
-  const lower = name.toLowerCase().trim();
-  if (lower.includes("mccoy")) return "/mccoy_soudal.png";
-  if (lower.includes("soudal")) return "/soudal.png";
-  for (const [key, path] of Object.entries(BRAND_LOGOS)) {
-    if (lower.includes(key)) return path;
-  }
-  return null;
 }
 
 export default function BrandsClient({ brands }: Props) {
@@ -60,8 +36,6 @@ export default function BrandsClient({ brands }: Props) {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
           {brands.map((b) => {
-            const logoSrc = b.logoUrl || getBrandLogo(b.displayName);
-
             return (
               <div
                 key={b.id}
@@ -78,15 +52,14 @@ export default function BrandsClient({ brands }: Props) {
                     </span>
                   </div>
 
-                  {logoSrc && (
-                    <div className="h-14 mb-4 flex items-center">
-                      <img
-                        src={logoSrc}
-                        alt={`${b.displayName} logo`}
-                        className="max-h-12 w-auto max-w-[160px] object-contain mix-blend-multiply"
-                      />
-                    </div>
-                  )}
+                  <div className="h-14 mb-4 flex items-center">
+                    <BrandLogoImage
+                      brandName={b.displayName}
+                      brandSlug={b.slug}
+                      cloudinaryUrl={b.logoUrl}
+                      className="max-h-12 w-auto max-w-[160px] object-contain mix-blend-multiply"
+                    />
+                  </div>
 
                   <h2 className="font-headline-sm text-2xl font-bold uppercase text-slate-900 leading-tight">
                     {b.displayName}
