@@ -402,10 +402,10 @@ export default function BrandsTab({ token }: Props) {
       </div>
 
       {/* FILTER & SEARCH TOOLBAR (Consolidated Single Filter Dropdown) */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-3 mb-6 shadow-xs">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+      <div className="bg-white rounded-2xl border border-slate-200 p-2.5 sm:p-3 mb-6 shadow-xs">
+        <div className="flex flex-row items-center justify-between gap-2 sm:gap-2.5">
           {/* Search Input */}
-          <div className="relative flex-1 min-w-[200px]">
+          <div className="relative flex-1 min-w-0">
             <span className="material-symbols-outlined absolute left-3 top-2.5 text-[17px] text-slate-400">
               search
             </span>
@@ -434,7 +434,7 @@ export default function BrandsTab({ token }: Props) {
               <button
                 type="button"
                 onClick={() => setIsFilterDropdownOpen((prev) => !prev)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer shrink-0 ${
                   isFilterDropdownOpen || activeFilterCount > 0
                     ? "bg-slate-900 text-white border-slate-900 shadow-sm"
                     : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200 hover:border-slate-300"
@@ -458,7 +458,7 @@ export default function BrandsTab({ token }: Props) {
 
               {/* Filter Options Dropdown Popover */}
               {isFilterDropdownOpen && (
-                <div className="absolute right-0 top-full mt-2 w-[calc(100vw-2.5rem)] sm:w-88 md:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
+                <div className="absolute right-0 top-full mt-2 w-[calc(100vw-2rem)] max-w-[380px] sm:max-w-[440px] bg-white rounded-2xl shadow-2xl border border-slate-200 p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
                   {/* Dropdown Header */}
                   <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
                     <div className="flex items-center gap-2">
