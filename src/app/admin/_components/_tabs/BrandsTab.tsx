@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import {
   fetchBrands,
@@ -27,6 +27,36 @@ export default function BrandsTab({ token }: Props) {
   const [proofFilter, setProofFilter] = useState<"all" | "verified" | "direct">("all");
   const [skuFilter, setSkuFilter] = useState<"all" | "has_skus" | "empty">("all");
   const [sortBy, setSortBy] = useState<"order" | "name_asc" | "name_desc" | "skus_desc" | "skus_asc">("order");
+  const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
+  const filterDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Close filter dropdown on click outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        filterDropdownRef.current &&
+        !filterDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsFilterDropdownOpen(false);
+      }
+    }
+    if (isFilterDropdownOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isFilterDropdownOpen]);
+
+  // Active filter count (excluding search text)
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (visibilityFilter !== "all") count++;
+    if (proofFilter !== "all") count++;
+    if (skuFilter !== "all") count++;
+    if (sortBy !== "order") count++;
+    return count;
+  }, [visibilityFilter, proofFilter, skuFilter, sortBy]);
 
   // Pagination states
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -371,11 +401,11 @@ export default function BrandsTab({ token }: Props) {
         </div>
       </div>
 
-      {/* FILTER & SEARCH TOOLBAR */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-3.5 mb-6 shadow-xs">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
+      {/* FILTER & SEARCH TOOLBAR (Consolidated Single Filter Dropdown) */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-3 mb-6 shadow-xs">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
           {/* Search Input */}
-          <div className="relative col-span-1 sm:col-span-2 md:col-span-1">
+          <div className="relative flex-1 min-w-[200px]">
             <span className="material-symbols-outlined absolute left-3 top-2.5 text-[17px] text-slate-400">
               search
             </span>
@@ -384,91 +414,273 @@ export default function BrandsTab({ token }: Props) {
               placeholder="Search name, aliases..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-3 py-1.5 text-xs focus:bg-white focus:border-secondary focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/60 pl-9 pr-8 py-2 text-xs focus:bg-white focus:border-secondary focus:outline-none transition-all"
             />
-          </div>
-
-          {/* Visibility Filter */}
-          <div>
-            <select
-              value={visibilityFilter}
-              onChange={(e) => setVisibilityFilter(e.target.value as any)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
-            >
-              <option value="all">All Visibility</option>
-              <option value="authorized">🟢 Authorized (Live)</option>
-              <option value="standard">⚪ Standard (Hidden)</option>
-            </select>
-          </div>
-
-          {/* Dealer Proof Filter */}
-          <div>
-            <select
-              value={proofFilter}
-              onChange={(e) => setProofFilter(e.target.value as any)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
-            >
-              <option value="all">All Proofs</option>
-              <option value="verified">📜 Verified Certificate</option>
-              <option value="direct">Direct Supply Only</option>
-            </select>
-          </div>
-
-          {/* SKU Count Filter */}
-          <div>
-            <select
-              value={skuFilter}
-              onChange={(e) => setSkuFilter(e.target.value as any)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
-            >
-              <option value="all">All Catalog Counts</option>
-              <option value="has_skus">Has Products (&gt;0)</option>
-              <option value="empty">No Products (0)</option>
-            </select>
-          </div>
-
-          {/* Sort Selector */}
-          <div>
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
-            >
-              <option value="order">Default Order</option>
-              <option value="name_asc">Name: A to Z</option>
-              <option value="name_desc">Name: Z to A</option>
-              <option value="skus_desc">Most Products</option>
-              <option value="skus_asc">Fewest Products</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Active Filter Summary & Clear Button */}
-        <div className="flex items-center justify-between pt-2.5 mt-2.5 border-t border-slate-100 text-[11px] text-slate-500 font-mono">
-          <div className="flex items-center gap-2">
-            <span>
-              Showing <strong className="text-slate-900">{paginatedBrands.length}</strong> of{" "}
-              <strong className="text-slate-900">{totalItems}</strong> matching brands
-              {totalItems !== brands.length && ` (filtered from ${brands.length})`}
-            </span>
-            {hasActiveFilters && (
-              <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-slate-900 font-bold text-[10px]">
-                Active Filters
-              </span>
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                title="Clear search"
+              >
+                <span className="material-symbols-outlined text-[15px]">close</span>
+              </button>
             )}
           </div>
 
-          {hasActiveFilters && (
+          <div className="flex items-center gap-2 shrink-0">
+            {/* The Unified Filter Dropdown Trigger & Popover */}
+            <div className="relative" ref={filterDropdownRef}>
+              <button
+                type="button"
+                onClick={() => setIsFilterDropdownOpen((prev) => !prev)}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  isFilterDropdownOpen || activeFilterCount > 0
+                    ? "bg-slate-900 text-white border-slate-900 shadow-sm"
+                    : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200 hover:border-slate-300"
+                }`}
+                title="Filter options"
+                aria-expanded={isFilterDropdownOpen}
+              >
+                <span className="material-symbols-outlined text-[17px]">
+                  {activeFilterCount > 0 ? "filter_alt" : "tune"}
+                </span>
+                <span>Filters</span>
+                {activeFilterCount > 0 && (
+                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 text-[10px] font-bold rounded-full bg-secondary text-slate-950">
+                    {activeFilterCount}
+                  </span>
+                )}
+                <span className={`material-symbols-outlined text-[16px] transition-transform duration-200 ${isFilterDropdownOpen ? "rotate-180" : ""}`}>
+                  expand_more
+                </span>
+              </button>
+
+              {/* Filter Options Dropdown Popover */}
+              {isFilterDropdownOpen && (
+                <div className="absolute right-0 top-full mt-2 w-[calc(100vw-2.5rem)] sm:w-88 md:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
+                  {/* Dropdown Header */}
+                  <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+                    <div className="flex items-center gap-2">
+                      <span className="material-symbols-outlined text-[18px] text-slate-700">tune</span>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                        Filter Brands
+                      </h4>
+                      {activeFilterCount > 0 && (
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-secondary/20 text-slate-900 font-bold">
+                          {activeFilterCount} active
+                        </span>
+                      )}
+                    </div>
+                    {activeFilterCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={resetFilters}
+                        className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">refresh</span>
+                        <span>Reset All</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Filter Options Grid */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[65vh] overflow-y-auto pr-1">
+                    {/* Visibility Filter */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Visibility
+                      </label>
+                      <select
+                        value={visibilityFilter}
+                        onChange={(e) => setVisibilityFilter(e.target.value as any)}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+                      >
+                        <option value="all">All Visibility</option>
+                        <option value="authorized">🟢 Authorized (Live)</option>
+                        <option value="standard">⚪ Standard (Hidden)</option>
+                      </select>
+                    </div>
+
+                    {/* Dealer Proof Filter */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Dealer Proof
+                      </label>
+                      <select
+                        value={proofFilter}
+                        onChange={(e) => setProofFilter(e.target.value as any)}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+                      >
+                        <option value="all">All Proofs</option>
+                        <option value="verified">📜 Verified Certificate</option>
+                        <option value="direct">Direct Supply Only</option>
+                      </select>
+                    </div>
+
+                    {/* SKU Count Filter */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Catalog Count
+                      </label>
+                      <select
+                        value={skuFilter}
+                        onChange={(e) => setSkuFilter(e.target.value as any)}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+                      >
+                        <option value="all">All Counts</option>
+                        <option value="has_skus">Has Products (&gt;0)</option>
+                        <option value="empty">No Products (0)</option>
+                      </select>
+                    </div>
+
+                    {/* Sort Selector */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Sort Order
+                      </label>
+                      <select
+                        value={sortBy}
+                        onChange={(e) => setSortBy(e.target.value as any)}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+                      >
+                        <option value="order">Default Order</option>
+                        <option value="name_asc">Name: A to Z</option>
+                        <option value="name_desc">Name: Z to A</option>
+                        <option value="skus_desc">Most Products</option>
+                        <option value="skus_asc">Fewest Products</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Dropdown Footer Actions */}
+                  <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100">
+                    <span className="text-[11px] font-mono text-slate-500">
+                      Matches <strong className="text-slate-900">{totalItems}</strong> brands
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsFilterDropdownOpen(false)}
+                      className="px-4 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold tracking-wider transition-colors cursor-pointer"
+                    >
+                      Done
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Results count indicator */}
+            <div className="hidden sm:flex items-center text-[11px] font-mono text-slate-500 pl-2 border-l border-slate-200 shrink-0">
+              <span>
+                Showing <strong className="text-slate-900">{paginatedBrands.length}</strong> of{" "}
+                <strong className="text-slate-900">{totalItems}</strong>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Active Filter Chips Bar */}
+        {(activeFilterCount > 0 || search.trim()) && (
+          <div className="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2.5 border-t border-slate-100 text-[11px]">
+            <span className="text-slate-400 font-mono text-[10px] uppercase font-bold mr-1">
+              Active:
+            </span>
+
+            {search.trim() && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-medium">
+                <span>Search: &ldquo;{search}&rdquo;</span>
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  className="hover:text-rose-600 cursor-pointer"
+                  title="Remove search"
+                >
+                  <span className="material-symbols-outlined text-[13px]">close</span>
+                </button>
+              </span>
+            )}
+
+            {visibilityFilter !== "all" && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-200 font-medium">
+                <span>
+                  Visibility: {visibilityFilter === "authorized" ? "Authorized (Live)" : "Standard (Hidden)"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setVisibilityFilter("all")}
+                  className="hover:text-rose-600 cursor-pointer"
+                  title="Remove visibility filter"
+                >
+                  <span className="material-symbols-outlined text-[13px]">close</span>
+                </button>
+              </span>
+            )}
+
+            {proofFilter !== "all" && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 font-medium">
+                <span>
+                  Proof: {proofFilter === "verified" ? "Verified Certificate" : "Direct Supply"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setProofFilter("all")}
+                  className="hover:text-rose-600 cursor-pointer"
+                  title="Remove proof filter"
+                >
+                  <span className="material-symbols-outlined text-[13px]">close</span>
+                </button>
+              </span>
+            )}
+
+            {skuFilter !== "all" && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-900 border border-indigo-200 font-medium">
+                <span>
+                  Catalog: {skuFilter === "has_skus" ? "Has Products" : "No Products"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSkuFilter("all")}
+                  className="hover:text-rose-600 cursor-pointer"
+                  title="Remove catalog filter"
+                >
+                  <span className="material-symbols-outlined text-[13px]">close</span>
+                </button>
+              </span>
+            )}
+
+            {sortBy !== "order" && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-200 font-medium">
+                <span>
+                  Sort:{" "}
+                  {sortBy === "name_asc"
+                    ? "Name A-Z"
+                    : sortBy === "name_desc"
+                    ? "Name Z-A"
+                    : sortBy === "skus_desc"
+                    ? "Most Products"
+                    : "Fewest Products"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSortBy("order")}
+                  className="hover:text-rose-600 cursor-pointer"
+                  title="Reset sort order"
+                >
+                  <span className="material-symbols-outlined text-[13px]">close</span>
+                </button>
+              </span>
+            )}
+
             <button
               type="button"
               onClick={resetFilters}
-              className="text-secondary hover:text-slate-900 font-bold flex items-center gap-1 transition-colors cursor-pointer"
+              className="text-slate-500 hover:text-rose-600 font-bold ml-1 text-[11px] underline cursor-pointer transition-colors"
             >
-              <span className="material-symbols-outlined text-[14px]">refresh</span>
-              <span>Reset Filters</span>
+              Clear all
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Action Messages */}

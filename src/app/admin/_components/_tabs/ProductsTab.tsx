@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import {
   fetchAllProducts,
@@ -35,6 +35,38 @@ export default function ProductsTab({ token }: Props) {
   const [selectedPricing, setSelectedPricing] = useState("");
   const [selectedDatasheet, setSelectedDatasheet] = useState("");
   const [sortBy, setSortBy] = useState<"default" | "name_asc" | "name_desc" | "code_asc" | "price_asc" | "price_desc">("default");
+  const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
+  const filterDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Close filter dropdown on click outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        filterDropdownRef.current &&
+        !filterDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsFilterDropdownOpen(false);
+      }
+    }
+    if (isFilterDropdownOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isFilterDropdownOpen]);
+
+  // Active filter count (excluding search text)
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (selectedBrand) count++;
+    if (selectedCategory) count++;
+    if (selectedStock) count++;
+    if (selectedPricing) count++;
+    if (selectedDatasheet) count++;
+    if (sortBy !== "default") count++;
+    return count;
+  }, [selectedBrand, selectedCategory, selectedStock, selectedPricing, selectedDatasheet, sortBy]);
 
   // Pagination states
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -501,11 +533,11 @@ export default function ProductsTab({ token }: Props) {
         </div>
       </div>
 
-      {/* FILTER & SEARCH TOOLBAR */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-3.5 mb-6 shadow-xs">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
+      {/* FILTER & SEARCH TOOLBAR (Consolidated Single Filter Dropdown) */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-3 mb-6 shadow-xs">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
           {/* Search Box */}
-          <div className="relative col-span-1 sm:col-span-2 md:col-span-1 lg:col-span-2">
+          <div className="relative flex-1 min-w-[200px]">
             <span className="material-symbols-outlined absolute left-3 top-2.5 text-[17px] text-slate-400">
               search
             </span>
@@ -514,119 +546,351 @@ export default function ProductsTab({ token }: Props) {
               placeholder="Search code (789), title..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-3 py-1.5 text-xs focus:bg-white focus:border-secondary focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/60 pl-9 pr-8 py-2 text-xs focus:bg-white focus:border-secondary focus:outline-none transition-all"
             />
-          </div>
-
-          {/* Brand Filter */}
-          <div>
-            <select
-              value={selectedBrand}
-              onChange={(e) => setSelectedBrand(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
-            >
-              <option value="">All Brands</option>
-              {brands.map((b) => (
-                <option key={b.id} value={b.displayName}>
-                  {b.displayName}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Category Filter */}
-          <div>
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
-            >
-              <option value="">All Categories</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.name}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Stock Status Filter */}
-          <div>
-            <select
-              value={selectedStock}
-              onChange={(e) => setSelectedStock(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
-            >
-              <option value="">All Stock</option>
-              <option value="in_stock">🟢 In Stock</option>
-              <option value="low_stock">🟡 Low Stock</option>
-              <option value="out_of_stock">🔴 Out of Stock</option>
-              <option value="on_request">🔵 On Request</option>
-            </select>
-          </div>
-
-          {/* Sort Selector */}
-          <div>
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
-            >
-              <option value="default">Default Order</option>
-              <option value="name_asc">Name: A to Z</option>
-              <option value="name_desc">Name: Z to A</option>
-              <option value="code_asc">Code: A to Z</option>
-              <option value="price_asc">Price: Low to High</option>
-              <option value="price_desc">Price: High to Low</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Additional Filters row: Pricing & Datasheet */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 mt-2.5 pt-2.5 border-t border-slate-100">
-          <div>
-            <select
-              value={selectedPricing}
-              onChange={(e) => setSelectedPricing(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
-            >
-              <option value="">All Pricing Modes</option>
-              <option value="quote_only">Quote / RFQ Only</option>
-              <option value="public">Public Listed Price</option>
-            </select>
-          </div>
-
-          <div>
-            <select
-              value={selectedDatasheet}
-              onChange={(e) => setSelectedDatasheet(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
-            >
-              <option value="">All Datasheet Status</option>
-              <option value="has_datasheet">📄 Has TDS PDF</option>
-              <option value="no_datasheet">No Datasheet</option>
-            </select>
-          </div>
-
-          {/* Active summary & Clear Button */}
-          <div className="sm:col-span-2 flex items-center justify-between sm:justify-end gap-3 text-[11px] font-mono text-slate-500">
-            <span>
-              Showing <strong className="text-slate-900">{paginatedProducts.length}</strong> of{" "}
-              <strong className="text-slate-900">{totalItems}</strong> items
-              {totalItems !== products.length && ` (filtered from ${products.length})`}
-            </span>
-            {hasActiveFilters && (
+            {search && (
               <button
                 type="button"
-                onClick={resetFilters}
-                className="text-secondary hover:text-slate-900 font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                onClick={() => setSearch("")}
+                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                title="Clear search"
               >
-                <span className="material-symbols-outlined text-[14px]">refresh</span>
-                <span>Reset Filters</span>
+                <span className="material-symbols-outlined text-[15px]">close</span>
               </button>
             )}
           </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {/* The Unified Filter Dropdown Trigger & Popover */}
+            <div className="relative" ref={filterDropdownRef}>
+              <button
+                type="button"
+                onClick={() => setIsFilterDropdownOpen((prev) => !prev)}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  isFilterDropdownOpen || activeFilterCount > 0
+                    ? "bg-slate-900 text-white border-slate-900 shadow-sm"
+                    : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200 hover:border-slate-300"
+                }`}
+                title="Filter options"
+                aria-expanded={isFilterDropdownOpen}
+              >
+                <span className="material-symbols-outlined text-[17px]">
+                  {activeFilterCount > 0 ? "filter_alt" : "tune"}
+                </span>
+                <span>Filters</span>
+                {activeFilterCount > 0 && (
+                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 text-[10px] font-bold rounded-full bg-secondary text-slate-950">
+                    {activeFilterCount}
+                  </span>
+                )}
+                <span className={`material-symbols-outlined text-[16px] transition-transform duration-200 ${isFilterDropdownOpen ? "rotate-180" : ""}`}>
+                  expand_more
+                </span>
+              </button>
+
+              {/* Filter Options Dropdown Popover */}
+              {isFilterDropdownOpen && (
+                <div className="absolute right-0 top-full mt-2 w-[calc(100vw-2.5rem)] sm:w-96 md:w-[440px] bg-white rounded-2xl shadow-2xl border border-slate-200 p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
+                  {/* Dropdown Header */}
+                  <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+                    <div className="flex items-center gap-2">
+                      <span className="material-symbols-outlined text-[18px] text-slate-700">tune</span>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                        Filter Products
+                      </h4>
+                      {activeFilterCount > 0 && (
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-secondary/20 text-slate-900 font-bold">
+                          {activeFilterCount} active
+                        </span>
+                      )}
+                    </div>
+                    {activeFilterCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={resetFilters}
+                        className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">refresh</span>
+                        <span>Reset All</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Filter Options Grid */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[65vh] overflow-y-auto pr-1">
+                    {/* Brand Filter */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Brand
+                      </label>
+                      <select
+                        value={selectedBrand}
+                        onChange={(e) => setSelectedBrand(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+                      >
+                        <option value="">All Brands</option>
+                        {brands.map((b) => (
+                          <option key={b.id} value={b.displayName}>
+                            {b.displayName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Category Filter */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Category
+                      </label>
+                      <select
+                        value={selectedCategory}
+                        onChange={(e) => setSelectedCategory(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+                      >
+                        <option value="">All Categories</option>
+                        {categories.map((c) => (
+                          <option key={c.id} value={c.name}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Stock Status Filter */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Stock Status
+                      </label>
+                      <select
+                        value={selectedStock}
+                        onChange={(e) => setSelectedStock(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+                      >
+                        <option value="">All Stock</option>
+                        <option value="in_stock">🟢 In Stock</option>
+                        <option value="low_stock">🟡 Low Stock</option>
+                        <option value="out_of_stock">🔴 Out of Stock</option>
+                        <option value="on_request">🔵 On Request</option>
+                      </select>
+                    </div>
+
+                    {/* Pricing Mode Filter */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Pricing Mode
+                      </label>
+                      <select
+                        value={selectedPricing}
+                        onChange={(e) => setSelectedPricing(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+                      >
+                        <option value="">All Pricing Modes</option>
+                        <option value="quote_only">Quote / RFQ Only</option>
+                        <option value="public">Public Listed Price</option>
+                      </select>
+                    </div>
+
+                    {/* Technical Datasheet Filter */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        TDS Datasheet
+                      </label>
+                      <select
+                        value={selectedDatasheet}
+                        onChange={(e) => setSelectedDatasheet(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+                      >
+                        <option value="">All Datasheet Status</option>
+                        <option value="has_datasheet">📄 Has TDS PDF</option>
+                        <option value="no_datasheet">No Datasheet</option>
+                      </select>
+                    </div>
+
+                    {/* Sort Order */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Sort Order
+                      </label>
+                      <select
+                        value={sortBy}
+                        onChange={(e) => setSortBy(e.target.value as any)}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+                      >
+                        <option value="default">Default Order</option>
+                        <option value="name_asc">Name: A to Z</option>
+                        <option value="name_desc">Name: Z to A</option>
+                        <option value="code_asc">Code: A to Z</option>
+                        <option value="price_asc">Price: Low to High</option>
+                        <option value="price_desc">Price: High to Low</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Dropdown Footer Actions */}
+                  <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100">
+                    <span className="text-[11px] font-mono text-slate-500">
+                      Matches <strong className="text-slate-900">{totalItems}</strong> items
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsFilterDropdownOpen(false)}
+                      className="px-4 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold tracking-wider transition-colors cursor-pointer"
+                    >
+                      Done
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Results count indicator */}
+            <div className="hidden sm:flex items-center text-[11px] font-mono text-slate-500 pl-2 border-l border-slate-200 shrink-0">
+              <span>
+                Showing <strong className="text-slate-900">{paginatedProducts.length}</strong> of{" "}
+                <strong className="text-slate-900">{totalItems}</strong>
+              </span>
+            </div>
+          </div>
         </div>
+
+        {/* Active Filter Chips Bar (Shown when any filter is active) */}
+        {(activeFilterCount > 0 || search.trim()) && (
+          <div className="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2.5 border-t border-slate-100 text-[11px]">
+            <span className="text-slate-400 font-mono text-[10px] uppercase font-bold mr-1">
+              Active:
+            </span>
+
+            {search.trim() && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-medium">
+                <span>Search: &ldquo;{search}&rdquo;</span>
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  className="hover:text-rose-600 cursor-pointer"
+                  title="Remove search"
+                >
+                  <span className="material-symbols-outlined text-[13px]">close</span>
+                </button>
+              </span>
+            )}
+
+            {selectedBrand && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 font-medium">
+                <span>Brand: {selectedBrand}</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedBrand("")}
+                  className="hover:text-rose-600 cursor-pointer"
+                  title="Remove brand filter"
+                >
+                  <span className="material-symbols-outlined text-[13px]">close</span>
+                </button>
+              </span>
+            )}
+
+            {selectedCategory && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-900 border border-indigo-200 font-medium">
+                <span>Category: {selectedCategory}</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory("")}
+                  className="hover:text-rose-600 cursor-pointer"
+                  title="Remove category filter"
+                >
+                  <span className="material-symbols-outlined text-[13px]">close</span>
+                </button>
+              </span>
+            )}
+
+            {selectedStock && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-200 font-medium">
+                <span>
+                  Stock:{" "}
+                  {selectedStock === "in_stock"
+                    ? "In Stock"
+                    : selectedStock === "low_stock"
+                    ? "Low Stock"
+                    : selectedStock === "out_of_stock"
+                    ? "Out of Stock"
+                    : "On Request"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedStock("")}
+                  className="hover:text-rose-600 cursor-pointer"
+                  title="Remove stock filter"
+                >
+                  <span className="material-symbols-outlined text-[13px]">close</span>
+                </button>
+              </span>
+            )}
+
+            {selectedPricing && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 text-sky-900 border border-sky-200 font-medium">
+                <span>
+                  Pricing: {selectedPricing === "quote_only" ? "Quote Only" : "Public Price"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPricing("")}
+                  className="hover:text-rose-600 cursor-pointer"
+                  title="Remove pricing filter"
+                >
+                  <span className="material-symbols-outlined text-[13px]">close</span>
+                </button>
+              </span>
+            )}
+
+            {selectedDatasheet && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-50 text-purple-900 border border-purple-200 font-medium">
+                <span>
+                  Datasheet: {selectedDatasheet === "has_datasheet" ? "Has TDS" : "No TDS"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDatasheet("")}
+                  className="hover:text-rose-600 cursor-pointer"
+                  title="Remove datasheet filter"
+                >
+                  <span className="material-symbols-outlined text-[13px]">close</span>
+                </button>
+              </span>
+            )}
+
+            {sortBy !== "default" && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-200 font-medium">
+                <span>
+                  Sort:{" "}
+                  {sortBy === "name_asc"
+                    ? "Name A-Z"
+                    : sortBy === "name_desc"
+                    ? "Name Z-A"
+                    : sortBy === "code_asc"
+                    ? "Code A-Z"
+                    : sortBy === "price_asc"
+                    ? "Price Low-High"
+                    : "Price High-Low"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSortBy("default")}
+                  className="hover:text-rose-600 cursor-pointer"
+                  title="Reset sort order"
+                >
+                  <span className="material-symbols-outlined text-[13px]">close</span>
+                </button>
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="text-slate-500 hover:text-rose-600 font-bold ml-1 text-[11px] underline cursor-pointer transition-colors"
+            >
+              Clear all
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Notifications */}
