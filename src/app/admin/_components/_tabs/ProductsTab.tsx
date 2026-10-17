@@ -104,11 +104,28 @@ export default function ProductsTab({ token }: Props) {
   const [editFormData, setEditFormData] = useState({
     name: "",
     code: "",
-    quoteUnit: "",
+    brand: "",
+    category: "",
+    grade: "",
+    packSize: "300ml Cartridge",
+    quoteUnit: "pcs",
+    pricingMode: "quote_only" as "quote_only" | "public",
+    priceAmount: "",
+    mrp: "",
+    gstPercent: 18,
+    stockStatus: "in_stock" as StockStatus,
     shortDescription: "",
+    description: "",
     mainUse: "",
-    status: "in_stock" as StockStatus,
+    surfaces: "",
+    datasheetRequiresPhone: true,
   });
+  const [existingImages, setExistingImages] = useState<{ url: string; alt?: string }[]>([]);
+  const [editImageFiles, setEditImageFiles] = useState<File[]>([]);
+  const [editImagePreviews, setEditImagePreviews] = useState<string[]>([]);
+  const [existingDatasheetUrl, setExistingDatasheetUrl] = useState<string | null>(null);
+  const [editDatasheetFile, setEditDatasheetFile] = useState<File | null>(null);
+  const [editDatasheetPreviewName, setEditDatasheetPreviewName] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   // Delete product state
@@ -340,15 +357,80 @@ export default function ProductsTab({ token }: Props) {
 
   const handleOpenEdit = (prod: ProductDTO) => {
     setEditingProduct(prod);
+
+    const matchedBrand = brands.find(
+      (b) =>
+        b.displayName?.toLowerCase() === prod.brandName?.toLowerCase() ||
+        b.name?.toLowerCase() === prod.brandName?.toLowerCase() ||
+        b.id === (prod as any).brand
+    );
+
+    const matchedCategory = categories.find(
+      (c) =>
+        c.name?.toLowerCase() === prod.categoryName?.toLowerCase() ||
+        c.slug === prod.categorySlug ||
+        c.id === (prod as any).category
+    );
+
     setEditFormData({
       name: prod.name || "",
       code: prod.code || "",
+      brand: matchedBrand?.id || (prod as any).brand || brands[0]?.id || "",
+      category: matchedCategory?.id || (prod as any).category || categories[0]?.id || "",
+      grade: prod.grade || "",
+      packSize: prod.packSize || "300ml Cartridge",
       quoteUnit: prod.quoteUnit || "pcs",
+      pricingMode: prod.pricing?.mode === "public" ? "public" : "quote_only",
+      priceAmount: prod.pricing?.amount ? String(prod.pricing.amount) : "",
+      mrp: (prod.pricing as any)?.mrp ? String((prod.pricing as any).mrp) : "",
+      gstPercent: prod.pricing?.gstPercent ?? 18,
+      stockStatus: prod.stock?.status || "in_stock",
       shortDescription: prod.shortDescription || "",
+      description: prod.description || "",
       mainUse: prod.mainUse || "",
-      status: prod.stock?.status || "in_stock",
+      surfaces: Array.isArray(prod.surfaces) ? prod.surfaces.join(", ") : "",
+      datasheetRequiresPhone: prod.datasheetRequiresPhone !== false,
     });
+
+    setExistingImages(Array.isArray(prod.images) ? [...prod.images] : []);
+    setEditImageFiles([]);
+    setEditImagePreviews([]);
+    setExistingDatasheetUrl(prod.datasheetUrl || null);
+    setEditDatasheetFile(null);
+    setEditDatasheetPreviewName(null);
     setActionError(null);
+  };
+
+  const handleEditImagesSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length > 0) {
+      const newFiles = [...editImageFiles, ...files].slice(0, 8);
+      setEditImageFiles(newFiles);
+      setEditImagePreviews(newFiles.map((file) => URL.createObjectURL(file)));
+    }
+  };
+
+  const handleRemoveExistingImage = (index: number) => {
+    setExistingImages((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleRemoveNewImage = (index: number) => {
+    const newFiles = editImageFiles.filter((_, i) => i !== index);
+    setEditImageFiles(newFiles);
+    setEditImagePreviews(newFiles.map((file) => URL.createObjectURL(file)));
+  };
+
+  const handleEditDatasheetSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setEditDatasheetFile(file);
+      setEditDatasheetPreviewName(file.name);
+    }
+  };
+
+  const handleRemoveEditDatasheet = () => {
+    setEditDatasheetFile(null);
+    setEditDatasheetPreviewName(null);
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
@@ -357,26 +439,90 @@ export default function ProductsTab({ token }: Props) {
     setIsSaving(true);
     setActionError(null);
 
-    const payload = {
-      name: editFormData.name.trim(),
-      code: editFormData.code.trim().toUpperCase(),
-      quoteUnit: editFormData.quoteUnit.trim(),
-      shortDescription: editFormData.shortDescription.trim(),
-      mainUse: editFormData.mainUse.trim(),
-      "stock.status": editFormData.status,
-    };
+    try {
+      // 1. Upload newly selected product images if any
+      const newlyUploadedImages: any[] = [];
+      if (editImageFiles.length > 0) {
+        const uploadPromises = editImageFiles.map((file) =>
+          uploadAssetApi(token, file, "products")
+        );
+        const results = await Promise.all(uploadPromises);
+        for (const res of results) {
+          if (res.success && res.mediaAsset) {
+            newlyUploadedImages.push(res.mediaAsset);
+          } else {
+            throw new Error(res.message || "Failed to upload new product images to Cloudinary");
+          }
+        }
+      }
 
-    const res = await updateAdminProductApi(token, editingProduct.id, payload);
-    if (res.success && res.data) {
-      setProducts((prev) =>
-        prev.map((p) => (p.id === editingProduct.id ? { ...p, ...res.data } : p))
-      );
-      setEditingProduct(null);
-      setSuccessMessage("Product updated successfully.");
-    } else {
-      setActionError(res.message || "Failed to update product.");
+      const finalImages = [...existingImages, ...newlyUploadedImages];
+
+      // 2. Upload new datasheet file if selected
+      let uploadedDatasheetAsset: any = undefined;
+      if (editDatasheetFile) {
+        const sheetRes = await uploadAssetApi(token, editDatasheetFile, "datasheets");
+        if (sheetRes.success && sheetRes.fileAsset) {
+          uploadedDatasheetAsset = sheetRes.fileAsset;
+        } else {
+          throw new Error(sheetRes.message || "Failed to upload technical datasheet to Cloudinary");
+        }
+      }
+
+      const surfacesArray = editFormData.surfaces
+        ? editFormData.surfaces
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [];
+
+      const payload: Record<string, any> = {
+        name: editFormData.name.trim(),
+        code: editFormData.code.trim().toUpperCase(),
+        brand: editFormData.brand,
+        category: editFormData.category,
+        grade: editFormData.grade.trim() || undefined,
+        packSize: editFormData.packSize.trim() || undefined,
+        quoteUnit: editFormData.quoteUnit.trim() || "pcs",
+        shortDescription: editFormData.shortDescription.trim() || undefined,
+        description: editFormData.description.trim() || undefined,
+        mainUse: editFormData.mainUse.trim() || undefined,
+        surfaces: surfacesArray,
+        images: finalImages,
+        datasheetRequiresPhone: editFormData.datasheetRequiresPhone,
+        pricing: {
+          mode: editFormData.pricingMode === "public" ? "public" : "quote_only",
+          amount: editFormData.priceAmount ? Number(editFormData.priceAmount) : undefined,
+          mrp: editFormData.mrp ? Number(editFormData.mrp) : undefined,
+          gstPercent: Number(editFormData.gstPercent) || 18,
+          unit: editFormData.quoteUnit.trim() || "pcs",
+        },
+        stock: {
+          status: editFormData.stockStatus,
+        },
+      };
+
+      if (uploadedDatasheetAsset) {
+        payload.datasheet = uploadedDatasheetAsset;
+      } else if (!existingDatasheetUrl && !editDatasheetFile) {
+        payload.datasheet = null;
+      }
+
+      const res = await updateAdminProductApi(token, editingProduct.id, payload);
+      if (res.success && res.data) {
+        setProducts((prev) =>
+          prev.map((p) => (p.id === editingProduct.id ? { ...p, ...res.data } : p))
+        );
+        setEditingProduct(null);
+        setSuccessMessage(`Product "${res.data.name}" updated successfully.`);
+      } else {
+        setActionError(res.message || "Failed to update product.");
+      }
+    } catch (err: any) {
+      setActionError(err.message || "Failed to update product.");
+    } finally {
+      setIsSaving(false);
     }
-    setIsSaving(false);
   };
 
   const handleDeleteConfirm = async () => {
@@ -1595,38 +1741,57 @@ export default function ProductsTab({ token }: Props) {
 
       {/* ================= EDIT PRODUCT MODAL ================= */}
       {editingProduct && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 sm:p-8">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-              <h3 className="font-headline-sm text-lg font-bold uppercase text-slate-900">
-                Edit Product
-              </h3>
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl p-6 sm:p-8 my-8 relative max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100 sticky top-0 bg-white z-10">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold">
+                  <span className="material-symbols-outlined text-[20px]">edit</span>
+                </div>
+                <div>
+                  <h3 className="font-headline-sm text-lg font-bold uppercase text-slate-900">
+                    Edit Product
+                  </h3>
+                  <p className="text-[11px] text-slate-500 font-mono">
+                    SKU: {editingProduct.code} &bull; ID: {editingProduct.id.slice(-6)}
+                  </p>
+                </div>
+              </div>
               <button
+                type="button"
                 onClick={() => setEditingProduct(null)}
-                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[20px]">close</span>
               </button>
             </div>
 
-            <form onSubmit={handleSaveEdit} className="mt-6 space-y-4 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Product Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editFormData.name}
-                  onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
-                />
+            {actionError && (
+              <div className="mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
+                <span className="material-symbols-outlined text-[18px]">error</span>
+                <span>{actionError}</span>
               </div>
+            )}
 
-              <div className="grid grid-cols-2 gap-3">
+            <form onSubmit={handleSaveEdit} className="mt-5 space-y-4 text-xs">
+              {/* Product Name & Code */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Product Title *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editFormData.name}
+                    onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                  />
+                </div>
+
                 <div>
                   <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Code / SKU
+                    Code / SKU *
                   </label>
                   <input
                     type="text"
@@ -1636,12 +1801,84 @@ export default function ProductsTab({ token }: Props) {
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono uppercase focus:border-secondary focus:outline-none"
                   />
                 </div>
+              </div>
+
+              {/* Brand & Category Selectors */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Quote Unit
+                    Authorized Brand *
+                  </label>
+                  <select
+                    required
+                    value={editFormData.brand}
+                    onChange={(e) => setEditFormData({ ...editFormData, brand: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none cursor-pointer"
+                  >
+                    <option value="">Select Brand...</option>
+                    {brands.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.displayName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Category *
+                  </label>
+                  <select
+                    required
+                    value={editFormData.category}
+                    onChange={(e) => setEditFormData({ ...editFormData, category: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none cursor-pointer"
+                  >
+                    <option value="">Select Category...</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Grade, Pack Size, Quote Unit */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Grade / Type
                   </label>
                   <input
                     type="text"
+                    placeholder="e.g. Neutral Cure"
+                    value={editFormData.grade}
+                    onChange={(e) => setEditFormData({ ...editFormData, grade: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Pack Size
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 300ml Cartridge"
+                    value={editFormData.packSize}
+                    onChange={(e) => setEditFormData({ ...editFormData, packSize: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Default Unit
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. pcs, sausages, boxes"
                     value={editFormData.quoteUnit}
                     onChange={(e) => setEditFormData({ ...editFormData, quoteUnit: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none"
@@ -1649,42 +1886,292 @@ export default function ProductsTab({ token }: Props) {
                 </div>
               </div>
 
-              <div>
-                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Stock Status
+              {/* CLOUDINARY PRODUCT IMAGES (EDIT & REPLACE) */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <label className="block font-bold text-slate-800 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                  <span>Product Images (Cloudinary)</span>
+                  <span className="text-[10px] text-slate-400 font-mono">Up to 8 Images</span>
                 </label>
-                <select
-                  value={editFormData.status}
-                  onChange={(e) =>
-                    setEditFormData({ ...editFormData, status: e.target.value as StockStatus })
-                  }
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none cursor-pointer"
-                >
-                  <option value="in_stock">🟢 In Stock</option>
-                  <option value="low_stock">🟡 Low Stock</option>
-                  <option value="out_of_stock">🔴 Out of Stock</option>
-                  <option value="on_request">🔵 On Request</option>
-                </select>
+
+                {/* Existing Images Gallery */}
+                {existingImages.length > 0 && (
+                  <div className="mb-3">
+                    <p className="text-[10px] font-mono text-slate-500 mb-1.5 font-bold uppercase">
+                      Current Images ({existingImages.length}):
+                    </p>
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      {existingImages.map((img, idx) => (
+                        <div
+                          key={`existing-${idx}`}
+                          className="relative h-16 w-16 rounded-xl border border-slate-300 p-1 bg-white flex items-center justify-center overflow-hidden group shadow-2xs"
+                        >
+                          <img
+                            src={img.url}
+                            alt={img.alt || `Product Image ${idx + 1}`}
+                            className="h-full w-full object-contain"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveExistingImage(idx)}
+                            className="absolute top-0.5 right-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded-full h-4 w-4 flex items-center justify-center text-[10px] font-bold cursor-pointer transition-colors"
+                            title="Remove existing image"
+                          >
+                            ×
+                          </button>
+                          {idx === 0 && (
+                            <span className="absolute bottom-0 inset-x-0 bg-slate-900/80 text-[8px] font-mono text-white text-center py-0.2">
+                              Cover
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Newly Added Images Previews */}
+                {editImagePreviews.length > 0 && (
+                  <div className="mb-3">
+                    <p className="text-[10px] font-mono text-emerald-700 mb-1.5 font-bold uppercase flex items-center gap-1">
+                      <span className="material-symbols-outlined text-[13px]">cloud_upload</span>
+                      <span>New Images to Upload ({editImagePreviews.length}):</span>
+                    </p>
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      {editImagePreviews.map((src, idx) => (
+                        <div
+                          key={`new-${idx}`}
+                          className="relative h-16 w-16 rounded-xl border border-emerald-400 p-1 bg-white flex items-center justify-center overflow-hidden shadow-2xs"
+                        >
+                          <img
+                            src={src}
+                            alt={`New Upload ${idx + 1}`}
+                            className="h-full w-full object-contain"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveNewImage(idx)}
+                            className="absolute top-0.5 right-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded-full h-4 w-4 flex items-center justify-center text-[10px] font-bold cursor-pointer transition-colors"
+                            title="Remove new image"
+                          >
+                            ×
+                          </button>
+                          {existingImages.length === 0 && idx === 0 && (
+                            <span className="absolute bottom-0 inset-x-0 bg-emerald-700/90 text-[8px] font-mono text-white text-center py-0.2">
+                              Cover
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/*"
+                    onChange={handleEditImagesSelect}
+                    className="text-xs file:mr-2.5 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white hover:file:bg-slate-800 cursor-pointer"
+                  />
+                  <span className="text-[10px] text-slate-500">
+                    Add more photos to gallery
+                  </span>
+                </div>
               </div>
 
+              {/* CLOUDINARY TECHNICAL DATASHEET (PDF) */}
+              <div className="p-3.5 rounded-2xl bg-blue-50/50 border border-blue-200/80">
+                <label className="block font-bold text-blue-950 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                  <span>Technical Datasheet / TDS (Cloudinary)</span>
+                  <span className="text-[10px] text-blue-700 font-mono">PDF Document</span>
+                </label>
+
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-2">
+                  {editDatasheetPreviewName ? (
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-blue-300 text-blue-900 font-mono text-[11px]">
+                      <span className="material-symbols-outlined text-[16px] text-blue-600">picture_as_pdf</span>
+                      <span className="truncate max-w-[200px]">{editDatasheetPreviewName}</span>
+                      <button
+                        type="button"
+                        onClick={handleRemoveEditDatasheet}
+                        className="text-rose-500 font-bold ml-1 hover:text-rose-700 cursor-pointer"
+                        title="Remove new datasheet"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ) : existingDatasheetUrl ? (
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={existingDatasheetUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-blue-300 text-blue-900 hover:text-blue-700 font-mono text-[11px] transition-colors"
+                      >
+                        <span className="material-symbols-outlined text-[16px] text-blue-600">picture_as_pdf</span>
+                        <span>View Current TDS</span>
+                        <span className="material-symbols-outlined text-[13px]">open_in_new</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => setExistingDatasheetUrl(null)}
+                        className="px-2 py-1 text-[11px] text-rose-600 hover:text-rose-800 font-bold rounded-lg border border-rose-200 hover:bg-rose-50 cursor-pointer"
+                      >
+                        Remove TDS
+                      </button>
+                    </div>
+                  ) : null}
+
+                  <input
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    onChange={handleEditDatasheetSelect}
+                    className="text-xs file:mr-2.5 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    type="checkbox"
+                    id="editProdDatasheetPhone"
+                    checked={editFormData.datasheetRequiresPhone}
+                    onChange={(e) =>
+                      setEditFormData({ ...editFormData, datasheetRequiresPhone: e.target.checked })
+                    }
+                    className="rounded border-blue-300 text-blue-600 focus:ring-blue-500 h-3.5 w-3.5"
+                  />
+                  <label htmlFor="editProdDatasheetPhone" className="text-blue-900 font-medium cursor-pointer">
+                    Require buyer mobile number before downloading datasheet (Lead capture)
+                  </label>
+                </div>
+              </div>
+
+              {/* Pricing & Stock Status */}
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3.5">
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Pricing Mode
+                  </label>
+                  <select
+                    value={editFormData.pricingMode}
+                    onChange={(e) =>
+                      setEditFormData({
+                        ...editFormData,
+                        pricingMode: e.target.value as "quote_only" | "public",
+                      })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:border-secondary focus:outline-none"
+                  >
+                    <option value="quote_only">Quote / RFQ Only</option>
+                    <option value="public">Public Price</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Price Amount (₹)
+                  </label>
+                  <input
+                    type="number"
+                    placeholder="e.g. 450"
+                    disabled={editFormData.pricingMode === "quote_only"}
+                    value={editFormData.priceAmount}
+                    onChange={(e) => setEditFormData({ ...editFormData, priceAmount: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    MRP (₹)
+                  </label>
+                  <input
+                    type="number"
+                    placeholder="e.g. 600"
+                    value={editFormData.mrp}
+                    onChange={(e) => setEditFormData({ ...editFormData, mrp: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Stock Status
+                  </label>
+                  <select
+                    value={editFormData.stockStatus}
+                    onChange={(e) =>
+                      setEditFormData({ ...editFormData, stockStatus: e.target.value as StockStatus })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:border-secondary focus:outline-none"
+                  >
+                    <option value="in_stock">🟢 In Stock</option>
+                    <option value="low_stock">🟡 Low Stock</option>
+                    <option value="out_of_stock">🔴 Out of Stock</option>
+                    <option value="on_request">🔵 On Request</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Short & Full Description */}
               <div>
                 <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Short Description
+                  Short Highlight Description
                 </label>
-                <textarea
-                  rows={2}
+                <input
+                  type="text"
+                  placeholder="One-line summary for product card..."
                   value={editFormData.shortDescription}
-                  onChange={(e) =>
-                    setEditFormData({ ...editFormData, shortDescription: e.target.value })
-                  }
+                  onChange={(e) => setEditFormData({ ...editFormData, shortDescription: e.target.value })}
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
                 />
               </div>
 
-              <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
+              <div>
+                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Full Detailed Description
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="Key features, applications, cure type, performance characteristics..."
+                  value={editFormData.description}
+                  onChange={(e) => setEditFormData({ ...editFormData, description: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Main Use / Recommended Application
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Structural glazing, weathersealing, expansion joints"
+                  value={editFormData.mainUse}
+                  onChange={(e) => setEditFormData({ ...editFormData, mainUse: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Surfaces &amp; Substrates (comma-separated)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Glass, ACP, Aluminum, UPVC, Concrete"
+                  value={editFormData.surfaces}
+                  onChange={(e) => setEditFormData({ ...editFormData, surfaces: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                />
+              </div>
+
+              <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 sticky bottom-0 bg-white py-2">
                 <button
                   type="button"
                   onClick={() => setEditingProduct(null)}
+                  disabled={isSaving}
                   className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-bold hover:bg-slate-50 transition-colors cursor-pointer"
                 >
                   Cancel
@@ -1692,14 +2179,14 @@ export default function ProductsTab({ token }: Props) {
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="px-5 py-2 rounded-xl bg-slate-900 text-white font-bold hover:bg-slate-800 transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-slate-900 text-white font-bold hover:bg-slate-800 transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
                 >
                   {isSaving && (
                     <span className="material-symbols-outlined text-[16px] animate-spin">
                       progress_activity
                     </span>
                   )}
-                  <span>{isSaving ? "Saving..." : "Save Changes"}</span>
+                  <span>{isSaving ? "Uploading & Saving..." : "Save Changes"}</span>
                 </button>
               </div>
             </form>

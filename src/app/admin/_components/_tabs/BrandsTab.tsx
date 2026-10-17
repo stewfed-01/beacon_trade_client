@@ -86,11 +86,23 @@ export default function BrandsTab({ token }: Props) {
   // Edit brand state
   const [editingBrand, setEditingBrand] = useState<BrandDTO | null>(null);
   const [editFormData, setEditFormData] = useState({
+    name: "",
     displayName: "",
     description: "",
     website: "",
+    aliases: "",
+    sortOrder: 0,
     showOnSite: true,
+    dealerProofStatus: "verified",
+    dealerProofIssuedBy: "",
+    dealerProofValidTill: "",
   });
+  const [editLogoFile, setEditLogoFile] = useState<File | null>(null);
+  const [editLogoPreview, setEditLogoPreview] = useState<string | null>(null);
+  const [existingLogoUrl, setExistingLogoUrl] = useState<string | null>(null);
+  const [editCertFile, setEditCertFile] = useState<File | null>(null);
+  const [editCertPreviewName, setEditCertPreviewName] = useState<string | null>(null);
+  const [existingCertUrl, setExistingCertUrl] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   // Delete brand state
@@ -249,12 +261,42 @@ export default function BrandsTab({ token }: Props) {
   const handleOpenEdit = (brand: BrandDTO) => {
     setEditingBrand(brand);
     setEditFormData({
+      name: brand.name || brand.displayName || "",
       displayName: brand.displayName || "",
       description: brand.description || "",
       website: brand.website || "",
+      aliases: Array.isArray((brand as any).aliases) ? (brand as any).aliases.join(", ") : "",
+      sortOrder: (brand as any).sortOrder || 0,
       showOnSite: !!brand.showOnSite,
+      dealerProofStatus: brand.dealerProof?.status || "verified",
+      dealerProofIssuedBy: brand.dealerProof?.issuedBy || "",
+      dealerProofValidTill: brand.dealerProof?.validTill
+        ? new Date(brand.dealerProof.validTill).toISOString().substring(0, 10)
+        : "",
     });
+    setExistingLogoUrl(brand.logoUrl || null);
+    setEditLogoFile(null);
+    setEditLogoPreview(null);
+    setExistingCertUrl(brand.dealerProof?.documentUrl || null);
+    setEditCertFile(null);
+    setEditCertPreviewName(null);
     setActionError(null);
+  };
+
+  const handleEditLogoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setEditLogoFile(file);
+      setEditLogoPreview(URL.createObjectURL(file));
+    }
+  };
+
+  const handleEditCertSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setEditCertFile(file);
+      setEditCertPreviewName(file.name);
+    }
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
@@ -263,24 +305,73 @@ export default function BrandsTab({ token }: Props) {
     setIsSaving(true);
     setActionError(null);
 
-    const payload = {
-      displayName: editFormData.displayName.trim(),
-      description: editFormData.description.trim(),
-      website: editFormData.website.trim(),
-      showOnSite: editFormData.showOnSite,
-    };
+    try {
+      let uploadedLogoAsset: any = undefined;
+      if (editLogoFile) {
+        const logoRes = await uploadAssetApi(token, editLogoFile, "brands");
+        if (logoRes.success && logoRes.mediaAsset) {
+          uploadedLogoAsset = logoRes.mediaAsset;
+        } else {
+          throw new Error(logoRes.message || "Failed to upload brand logo to Cloudinary");
+        }
+      }
 
-    const res = await updateAdminBrandApi(token, editingBrand.id, payload);
-    if (res.success && res.data) {
-      setBrands((prev) =>
-        prev.map((b) => (b.id === editingBrand.id ? { ...b, ...res.data } : b))
-      );
-      setEditingBrand(null);
-      setSuccessMessage("Brand updated successfully.");
-    } else {
-      setActionError(res.message || "Failed to update brand.");
+      let uploadedCertAsset: any = undefined;
+      if (editCertFile) {
+        const certRes = await uploadAssetApi(token, editCertFile, "certificates");
+        if (certRes.success && certRes.fileAsset) {
+          uploadedCertAsset = certRes.fileAsset;
+        } else {
+          throw new Error(certRes.message || "Failed to upload brand certificate to Cloudinary");
+        }
+      }
+
+      const aliasesArray = editFormData.aliases
+        ? editFormData.aliases
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [];
+
+      const payload: Record<string, any> = {
+        name: editFormData.name.trim(),
+        displayName: editFormData.displayName.trim() || editFormData.name.trim(),
+        description: editFormData.description.trim(),
+        website: editFormData.website.trim(),
+        aliases: aliasesArray,
+        sortOrder: Number(editFormData.sortOrder) || 0,
+        showOnSite: editFormData.showOnSite,
+        dealerProof: {
+          status: editFormData.dealerProofStatus,
+          issuedBy: editFormData.dealerProofIssuedBy.trim() || undefined,
+          validTill: editFormData.dealerProofValidTill
+            ? new Date(editFormData.dealerProofValidTill).toISOString()
+            : undefined,
+        },
+      };
+
+      if (uploadedLogoAsset) {
+        payload.logo = uploadedLogoAsset;
+      }
+      if (uploadedCertAsset) {
+        payload.dealerProof.document = uploadedCertAsset;
+      }
+
+      const res = await updateAdminBrandApi(token, editingBrand.id, payload);
+      if (res.success && res.data) {
+        setBrands((prev) =>
+          prev.map((b) => (b.id === editingBrand.id ? { ...b, ...res.data } : b))
+        );
+        setEditingBrand(null);
+        setSuccessMessage(`Brand "${res.data.displayName}" updated successfully.`);
+      } else {
+        setActionError(res.message || "Failed to update brand.");
+      }
+    } catch (err: any) {
+      setActionError(err.message || "Failed to update brand.");
+    } finally {
+      setIsSaving(false);
     }
-    setIsSaving(false);
   };
 
   const handleDeleteConfirm = async () => {
@@ -1304,59 +1395,256 @@ export default function BrandsTab({ token }: Props) {
       {/* ================= EDIT BRAND MODAL ================= */}
       {editingBrand && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 sm:p-8">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-              <h3 className="font-headline-sm text-lg font-bold uppercase text-slate-900">
-                Edit Brand: {editingBrand.displayName}
-              </h3>
+          <div className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl p-6 sm:p-8 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100 sticky top-0 bg-white z-10">
+              <div>
+                <h3 className="font-headline-sm text-lg font-bold uppercase text-slate-900">
+                  Edit Brand: {editingBrand.displayName}
+                </h3>
+                <p className="text-[11px] text-slate-500 font-mono">
+                  Modify logo, dealer certificate, catalog visibility &amp; details
+                </p>
+              </div>
               <button
                 onClick={() => setEditingBrand(null)}
-                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="text-slate-400 hover:text-slate-600 cursor-pointer p-1"
               >
                 <span className="material-symbols-outlined text-[20px]">close</span>
               </button>
             </div>
 
-            <form onSubmit={handleSaveEdit} className="mt-6 space-y-4 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Display Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editFormData.displayName}
-                  onChange={(e) => setEditFormData({ ...editFormData, displayName: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
-                />
+            <form onSubmit={handleSaveEdit} className="mt-5 space-y-4 text-xs">
+              {/* Brand Names */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Display Name (Public) <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editFormData.displayName}
+                    onChange={(e) => setEditFormData({ ...editFormData, displayName: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Internal / Official Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editFormData.name}
+                    onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Website URL
-                </label>
-                <input
-                  type="url"
-                  placeholder="https://..."
-                  value={editFormData.website}
-                  onChange={(e) => setEditFormData({ ...editFormData, website: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none"
-                />
+              {/* Website URL & Sort Order */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Website URL
+                  </label>
+                  <input
+                    type="url"
+                    placeholder="https://..."
+                    value={editFormData.website}
+                    onChange={(e) => setEditFormData({ ...editFormData, website: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Sort Order
+                  </label>
+                  <input
+                    type="number"
+                    value={editFormData.sortOrder}
+                    onChange={(e) => setEditFormData({ ...editFormData, sortOrder: Number(e.target.value) || 0 })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none"
+                  />
+                </div>
               </div>
 
+              {/* BRAND LOGO (CLOUDINARY) */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <label className="block font-bold text-slate-800 uppercase tracking-wider mb-2 flex items-center justify-between">
+                  <span>Brand Logo (Cloudinary)</span>
+                  <span className="text-[10px] text-slate-500 font-mono">PNG, WebP, SVG</span>
+                </label>
+
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                  {/* Current / Preview Image Display */}
+                  <div className="h-16 w-28 rounded-xl border border-slate-300 p-2 bg-white flex items-center justify-center shrink-0 overflow-hidden relative shadow-2xs">
+                    {editLogoPreview ? (
+                      <img src={editLogoPreview} alt="New Preview" className="h-full w-full object-contain" />
+                    ) : existingLogoUrl ? (
+                      <BrandLogoImage
+                        brandName={editFormData.displayName}
+                        brandSlug={editingBrand.slug}
+                        cloudinaryUrl={existingLogoUrl}
+                        className="h-full w-full object-contain"
+                      />
+                    ) : (
+                      <span className="text-[10px] text-slate-400 font-mono">No Logo</span>
+                    )}
+                    {editLogoPreview && (
+                      <span className="absolute top-0 right-0 bg-secondary text-slate-950 text-[8px] font-bold px-1 rounded-bl">
+                        NEW
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Upload controls */}
+                  <div className="flex-1">
+                    <input
+                      type="file"
+                      accept="image/*,.svg"
+                      onChange={handleEditLogoSelect}
+                      className="text-xs file:mr-2.5 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white hover:file:bg-slate-800 cursor-pointer"
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      {editLogoPreview ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditLogoFile(null);
+                            setEditLogoPreview(null);
+                          }}
+                          className="text-rose-600 hover:text-rose-800 font-bold underline cursor-pointer"
+                        >
+                          Cancel new file &amp; keep current logo
+                        </button>
+                      ) : (
+                        "Upload a new logo to replace the existing one on Cloudinary."
+                      )}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* DEALER PROOF & CERTIFICATE DOCUMENT */}
+              <div className="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200">
+                <label className="block font-bold text-emerald-950 uppercase tracking-wider mb-2 flex items-center justify-between">
+                  <span>Dealer Authorization Certificate (Cloudinary)</span>
+                  <span className="text-[10px] text-emerald-700 font-mono">PDF Document or Image</span>
+                </label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Proof Status
+                    </label>
+                    <select
+                      value={editFormData.dealerProofStatus}
+                      onChange={(e) => setEditFormData({ ...editFormData, dealerProofStatus: e.target.value })}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono focus:border-secondary focus:outline-none cursor-pointer"
+                    >
+                      <option value="verified">📜 Verified Certificate</option>
+                      <option value="direct">Direct Supply Only</option>
+                      <option value="pending">🟡 Pending Verification</option>
+                      <option value="none">None</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Issued By
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Dow Chemical India"
+                      value={editFormData.dealerProofIssuedBy}
+                      onChange={(e) => setEditFormData({ ...editFormData, dealerProofIssuedBy: e.target.value })}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-secondary focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Valid Till
+                    </label>
+                    <input
+                      type="date"
+                      value={editFormData.dealerProofValidTill}
+                      onChange={(e) => setEditFormData({ ...editFormData, dealerProofValidTill: e.target.value })}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono focus:border-secondary focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Current Certificate + Upload New Certificate File */}
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 pt-1 border-t border-emerald-100">
+                  {editCertPreviewName ? (
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-emerald-300 text-emerald-900 font-mono text-[11px]">
+                      <span className="material-symbols-outlined text-[16px] text-emerald-600">file_present</span>
+                      <span className="truncate max-w-[200px]">{editCertPreviewName}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditCertFile(null);
+                          setEditCertPreviewName(null);
+                        }}
+                        className="text-rose-500 font-bold ml-1 hover:text-rose-700 cursor-pointer"
+                        title="Remove"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ) : existingCertUrl ? (
+                    <a
+                      href={existingCertUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-emerald-300 text-emerald-900 hover:text-emerald-700 font-mono text-[11px] transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-[16px] text-emerald-600">verified</span>
+                      <span>View Current Certificate</span>
+                      <span className="material-symbols-outlined text-[13px]">open_in_new</span>
+                    </a>
+                  ) : null}
+
+                  <input
+                    type="file"
+                    accept=".pdf,application/pdf,image/*"
+                    onChange={handleEditCertSelect}
+                    className="text-xs file:mr-2.5 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-700 file:text-white hover:file:bg-emerald-800 cursor-pointer"
+                  />
+                </div>
+              </div>
+
+              {/* Public Visibility Toggle */}
               <div className="flex items-center gap-2 pt-1">
                 <input
                   type="checkbox"
-                  id="brandShowOnSite"
+                  id="brandShowOnSiteEdit"
                   checked={editFormData.showOnSite}
                   onChange={(e) => setEditFormData({ ...editFormData, showOnSite: e.target.checked })}
                   className="rounded border-slate-300 text-secondary focus:ring-secondary h-4 w-4"
                 />
-                <label htmlFor="brandShowOnSite" className="font-bold text-slate-700 cursor-pointer">
-                  Authorized Stockist Partner (Visible on public marquee)
+                <label htmlFor="brandShowOnSiteEdit" className="font-bold text-slate-700 cursor-pointer">
+                  Authorized Stockist Partner (Visible on public marquees &amp; brand filter)
                 </label>
               </div>
 
+              {/* Aliases */}
+              <div>
+                <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Search Aliases (comma-separated)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Dow Corning, Dowsil, Dow Chemicals"
+                  value={editFormData.aliases}
+                  onChange={(e) => setEditFormData({ ...editFormData, aliases: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                />
+              </div>
+
+              {/* Description */}
               <div>
                 <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
                   Brand Overview Description
@@ -1370,10 +1658,12 @@ export default function BrandsTab({ token }: Props) {
                 />
               </div>
 
-              <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
+              {/* Footer Actions */}
+              <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 sticky bottom-0 bg-white py-2">
                 <button
                   type="button"
                   onClick={() => setEditingBrand(null)}
+                  disabled={isSaving}
                   className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-bold hover:bg-slate-50 transition-colors cursor-pointer"
                 >
                   Cancel
@@ -1381,14 +1671,14 @@ export default function BrandsTab({ token }: Props) {
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="px-5 py-2 rounded-xl bg-slate-900 text-white font-bold hover:bg-slate-800 transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-slate-900 text-white font-bold hover:bg-slate-800 transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
                 >
                   {isSaving && (
                     <span className="material-symbols-outlined text-[16px] animate-spin">
                       progress_activity
                     </span>
                   )}
-                  <span>{isSaving ? "Saving..." : "Save Changes"}</span>
+                  <span>{isSaving ? "Uploading & Saving..." : "Save Changes"}</span>
                 </button>
               </div>
             </form>
