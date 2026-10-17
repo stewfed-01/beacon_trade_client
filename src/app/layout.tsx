@@ -22,6 +22,14 @@ const barlowCondensed = Barlow_Condensed({
 export const metadata: Metadata = {
   title: "Beacon Trade — Architectural Glazing & Façade Engineering Hub",
   description: "Architectural glazing systems, curtain wall hardware, and facade engineering supplies distributor.",
+  icons: {
+    icon: [
+      { url: "/Beacon_Logo.png", type: "image/png" },
+      { url: "/favicon.ico", sizes: "any" },
+    ],
+    shortcut: "/Beacon_Logo.png",
+    apple: "/Beacon_Logo.png",
+  },
 };
 
 export default function RootLayout({
@@ -32,6 +40,8 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
+        <link rel="icon" href="/Beacon_Logo.png" type="image/png" />
+        <link rel="apple-touch-icon" href="/Beacon_Logo.png" />
         <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
         <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
       </head>
