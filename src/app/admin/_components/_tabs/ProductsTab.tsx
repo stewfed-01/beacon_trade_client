@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import {
   fetchAllProducts,
@@ -24,9 +24,21 @@ export default function ProductsTab({ token }: Props) {
   const [brands, setBrands] = useState<BrandDTO[]>([]);
   const [categories, setCategories] = useState<CategoryDTO[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [search, setSearch] = useState("");
   const [isUpdating, setIsUpdating] = useState(false);
   const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
+
+  // Filters & Search
+  const [search, setSearch] = useState("");
+  const [selectedBrand, setSelectedBrand] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [selectedStock, setSelectedStock] = useState("");
+  const [selectedPricing, setSelectedPricing] = useState("");
+  const [selectedDatasheet, setSelectedDatasheet] = useState("");
+  const [sortBy, setSortBy] = useState<"default" | "name_asc" | "name_desc" | "code_asc" | "price_asc" | "price_desc">("default");
+
+  // Pagination states
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [itemsPerPage, setItemsPerPage] = useState<number>(12);
 
   // Add Product modal state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -78,6 +90,20 @@ export default function ProductsTab({ token }: Props) {
   useEffect(() => {
     loadInitialData();
   }, []);
+
+  // Reset to first page when any filter or search changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    search,
+    selectedBrand,
+    selectedCategory,
+    selectedStock,
+    selectedPricing,
+    selectedDatasheet,
+    sortBy,
+    itemsPerPage,
+  ]);
 
   async function loadInitialData() {
     setIsLoading(true);
@@ -149,6 +175,26 @@ export default function ProductsTab({ token }: Props) {
     setDatasheetPreviewName(null);
   };
 
+  // Reset all filters
+  const resetFilters = () => {
+    setSearch("");
+    setSelectedBrand("");
+    setSelectedCategory("");
+    setSelectedStock("");
+    setSelectedPricing("");
+    setSelectedDatasheet("");
+    setSortBy("default");
+  };
+
+  const hasActiveFilters =
+    search.trim() !== "" ||
+    selectedBrand !== "" ||
+    selectedCategory !== "" ||
+    selectedStock !== "" ||
+    selectedPricing !== "" ||
+    selectedDatasheet !== "" ||
+    sortBy !== "default";
+
   // Handle Create Product Submit
   const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -171,7 +217,6 @@ export default function ProductsTab({ token }: Props) {
     setSuccessMessage(null);
 
     try {
-      // 1. Concurrently upload product images to Cloudinary
       const uploadedImages: any[] = [];
       if (selectedImageFiles.length > 0) {
         const uploadPromises = selectedImageFiles.map((file) =>
@@ -187,7 +232,6 @@ export default function ProductsTab({ token }: Props) {
         }
       }
 
-      // 2. Upload datasheet PDF to Cloudinary if selected
       let uploadedDatasheetAsset: any = undefined;
       if (selectedDatasheetFile) {
         const sheetRes = await uploadAssetApi(token, selectedDatasheetFile, "datasheets");
@@ -198,7 +242,6 @@ export default function ProductsTab({ token }: Props) {
         }
       }
 
-      // 3. Prepare payload matching MongoDB Product schema
       const surfacesArray = addFormData.surfaces
         ? addFormData.surfaces
             .split(",")
@@ -320,18 +363,88 @@ export default function ProductsTab({ token }: Props) {
     setIsDeleting(false);
   };
 
-  const filteredProducts = products.filter(
-    (p) =>
-      p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.code.toLowerCase().includes(search.toLowerCase()) ||
-      p.brandName.toLowerCase().includes(search.toLowerCase()) ||
-      (p.categoryName && p.categoryName.toLowerCase().includes(search.toLowerCase()))
-  );
+  // Filter & sort logic
+  const filteredProducts = useMemo(() => {
+    return products
+      .filter((p) => {
+        // Search
+        const query = search.toLowerCase().trim();
+        if (query) {
+          const matchName = p.name.toLowerCase().includes(query);
+          const matchCode = p.code.toLowerCase().includes(query);
+          const matchBrand = p.brandName.toLowerCase().includes(query);
+          const matchCat = p.categoryName && p.categoryName.toLowerCase().includes(query);
+          if (!matchName && !matchCode && !matchBrand && !matchCat) return false;
+        }
+
+        // Brand
+        if (selectedBrand && p.brandName.toLowerCase() !== selectedBrand.toLowerCase()) {
+          return false;
+        }
+
+        // Category
+        if (selectedCategory && p.categoryName && p.categoryName.toLowerCase() !== selectedCategory.toLowerCase()) {
+          return false;
+        }
+
+        // Stock Status
+        if (selectedStock && p.stock?.status !== selectedStock) {
+          return false;
+        }
+
+        // Pricing Mode
+        if (selectedPricing) {
+          if (selectedPricing === "public" && p.pricing?.mode !== "public") return false;
+          if (selectedPricing === "quote_only" && p.pricing?.mode === "public") return false;
+        }
+
+        // Datasheet
+        if (selectedDatasheet) {
+          if (selectedDatasheet === "has_datasheet" && !p.datasheetUrl) return false;
+          if (selectedDatasheet === "no_datasheet" && p.datasheetUrl) return false;
+        }
+
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortBy === "name_asc") return a.name.localeCompare(b.name);
+        if (sortBy === "name_desc") return b.name.localeCompare(a.name);
+        if (sortBy === "code_asc") return a.code.localeCompare(b.code);
+        if (sortBy === "price_asc") {
+          const priceA = a.pricing?.mode === "public" && a.pricing?.amount ? a.pricing.amount : 0;
+          const priceB = b.pricing?.mode === "public" && b.pricing?.amount ? b.pricing.amount : 0;
+          return priceA - priceB;
+        }
+        if (sortBy === "price_desc") {
+          const priceA = a.pricing?.mode === "public" && a.pricing?.amount ? a.pricing.amount : 0;
+          const priceB = b.pricing?.mode === "public" && b.pricing?.amount ? b.pricing.amount : 0;
+          return priceB - priceA;
+        }
+        return 0; // Default order
+      });
+  }, [
+    products,
+    search,
+    selectedBrand,
+    selectedCategory,
+    selectedStock,
+    selectedPricing,
+    selectedDatasheet,
+    sortBy,
+  ]);
+
+  // Pagination calculation
+  const totalItems = filteredProducts.length;
+  const effectivePerPage = itemsPerPage === 999 ? totalItems : itemsPerPage;
+  const totalPages = Math.max(1, Math.ceil(totalItems / effectivePerPage));
+  const validCurrentPage = Math.min(currentPage, totalPages);
+  const startIndex = (validCurrentPage - 1) * effectivePerPage;
+  const paginatedProducts = filteredProducts.slice(startIndex, startIndex + effectivePerPage);
 
   return (
     <div>
       {/* Top Controls Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
         <div>
           <h2 className="font-headline-sm text-2xl font-bold uppercase text-slate-900 leading-tight">
             Product Catalog &amp; Inventory ({products.length})
@@ -342,26 +455,12 @@ export default function ProductsTab({ token }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Search Box */}
-          <div className="relative min-w-[220px] max-w-xs flex-1">
-            <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-slate-400">
-              search
-            </span>
-            <input
-              type="text"
-              placeholder="Search code (e.g. 789) or name..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3.5 py-2 text-xs focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"
-            />
-          </div>
-
           {/* View Toggle: Cards vs Table */}
           <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
             <button
               type="button"
               onClick={() => setViewMode("cards")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 viewMode === "cards"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-500 hover:text-slate-900"
@@ -374,7 +473,7 @@ export default function ProductsTab({ token }: Props) {
             <button
               type="button"
               onClick={() => setViewMode("table")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 viewMode === "table"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-500 hover:text-slate-900"
@@ -399,6 +498,134 @@ export default function ProductsTab({ token }: Props) {
             <span className="material-symbols-outlined text-[18px]">add</span>
             <span>Add Product</span>
           </button>
+        </div>
+      </div>
+
+      {/* FILTER & SEARCH TOOLBAR */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-3.5 mb-6 shadow-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          {/* Search Box */}
+          <div className="relative col-span-1 sm:col-span-2 md:col-span-1 lg:col-span-2">
+            <span className="material-symbols-outlined absolute left-3 top-2.5 text-[17px] text-slate-400">
+              search
+            </span>
+            <input
+              type="text"
+              placeholder="Search code (789), title..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-3 py-1.5 text-xs focus:bg-white focus:border-secondary focus:outline-none"
+            />
+          </div>
+
+          {/* Brand Filter */}
+          <div>
+            <select
+              value={selectedBrand}
+              onChange={(e) => setSelectedBrand(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+            >
+              <option value="">All Brands</option>
+              {brands.map((b) => (
+                <option key={b.id} value={b.displayName}>
+                  {b.displayName}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Category Filter */}
+          <div>
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+            >
+              <option value="">All Categories</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.name}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Stock Status Filter */}
+          <div>
+            <select
+              value={selectedStock}
+              onChange={(e) => setSelectedStock(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+            >
+              <option value="">All Stock</option>
+              <option value="in_stock">🟢 In Stock</option>
+              <option value="low_stock">🟡 Low Stock</option>
+              <option value="out_of_stock">🔴 Out of Stock</option>
+              <option value="on_request">🔵 On Request</option>
+            </select>
+          </div>
+
+          {/* Sort Selector */}
+          <div>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as any)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+            >
+              <option value="default">Default Order</option>
+              <option value="name_asc">Name: A to Z</option>
+              <option value="name_desc">Name: Z to A</option>
+              <option value="code_asc">Code: A to Z</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Additional Filters row: Pricing & Datasheet */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 mt-2.5 pt-2.5 border-t border-slate-100">
+          <div>
+            <select
+              value={selectedPricing}
+              onChange={(e) => setSelectedPricing(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+            >
+              <option value="">All Pricing Modes</option>
+              <option value="quote_only">Quote / RFQ Only</option>
+              <option value="public">Public Listed Price</option>
+            </select>
+          </div>
+
+          <div>
+            <select
+              value={selectedDatasheet}
+              onChange={(e) => setSelectedDatasheet(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+            >
+              <option value="">All Datasheet Status</option>
+              <option value="has_datasheet">📄 Has TDS PDF</option>
+              <option value="no_datasheet">No Datasheet</option>
+            </select>
+          </div>
+
+          {/* Active summary & Clear Button */}
+          <div className="sm:col-span-2 flex items-center justify-between sm:justify-end gap-3 text-[11px] font-mono text-slate-500">
+            <span>
+              Showing <strong className="text-slate-900">{paginatedProducts.length}</strong> of{" "}
+              <strong className="text-slate-900">{totalItems}</strong> items
+              {totalItems !== products.length && ` (filtered from ${products.length})`}
+            </span>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="text-secondary hover:text-slate-900 font-bold flex items-center gap-1 transition-colors cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[14px]">refresh</span>
+                <span>Reset Filters</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -439,15 +666,21 @@ export default function ProductsTab({ token }: Props) {
         <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-slate-400">
           <span className="material-symbols-outlined text-[48px] text-slate-300">inventory_2</span>
           <p className="mt-2 text-sm text-slate-600 font-medium">
-            {search.trim()
-              ? "No products found matching your search."
-              : "No catalog items found in database."}
+            No products found matching your current filter criteria.
           </p>
+          {hasActiveFilters && (
+            <button
+              onClick={resetFilters}
+              className="mt-3 px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+            >
+              Clear All Filters
+            </button>
+          )}
         </div>
       ) : viewMode === "cards" ? (
         /* ================= CARDS VIEW ================= */
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4.5">
-          {filteredProducts.map((prod) => {
+          {paginatedProducts.map((prod) => {
             const primaryImage = prod.images?.[0]?.url;
             return (
               <div
@@ -587,7 +820,7 @@ export default function ProductsTab({ token }: Props) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-body-md">
-                {filteredProducts.map((prod) => (
+                {paginatedProducts.map((prod) => (
                   <tr key={prod.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="p-4">
                       <div className="flex items-center gap-3">
@@ -684,6 +917,78 @@ export default function ProductsTab({ token }: Props) {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {/* ================= PAGINATION CONTROLS ================= */}
+      {!isLoading && filteredProducts.length > 0 && (
+        <div className="mt-6 p-4 rounded-2xl bg-white border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
+          {/* Per Page Selector & Summary */}
+          <div className="flex items-center gap-3 text-xs font-mono text-slate-600">
+            <span>Show</span>
+            <select
+              value={itemsPerPage}
+              onChange={(e) => setItemsPerPage(Number(e.target.value))}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-900 focus:outline-none focus:border-secondary cursor-pointer"
+            >
+              <option value={12}>12 / page</option>
+              <option value={24}>24 / page</option>
+              <option value={48}>48 / page</option>
+              <option value={999}>All ({totalItems})</option>
+            </select>
+            <span className="text-slate-400">|</span>
+            <span>
+              Showing {startIndex + 1}–{Math.min(startIndex + effectivePerPage, totalItems)} of {totalItems}
+            </span>
+          </div>
+
+          {/* Page Buttons */}
+          {totalPages > 1 && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={validCurrentPage <= 1}
+                className="h-8 w-8 rounded-xl border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                title="Previous Page"
+              >
+                <span className="material-symbols-outlined text-[18px]">chevron_left</span>
+              </button>
+
+              {Array.from({ length: totalPages }, (_, i) => i + 1)
+                .filter((p) => p === 1 || p === totalPages || Math.abs(p - validCurrentPage) <= 1)
+                .map((pageNum, idx, arr) => {
+                  const prev = arr[idx - 1];
+                  const showEllipsis = prev && pageNum - prev > 1;
+                  return (
+                    <React.Fragment key={pageNum}>
+                      {showEllipsis && <span className="px-1 text-xs text-slate-400 font-mono">…</span>}
+                      <button
+                        type="button"
+                        onClick={() => setCurrentPage(pageNum)}
+                        className={`h-8 min-w-[32px] px-2 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer ${
+                          validCurrentPage === pageNum
+                            ? "bg-slate-900 text-white shadow-xs"
+                            : "border border-slate-200 text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        {pageNum}
+                      </button>
+                    </React.Fragment>
+                  );
+                })}
+
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={validCurrentPage >= totalPages}
+                className="h-8 w-8 rounded-xl border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                title="Next Page"
+              >
+                <span className="material-symbols-outlined text-[18px]">chevron_right</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 

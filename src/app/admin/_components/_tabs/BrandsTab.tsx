@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import {
   fetchBrands,
   createAdminBrandApi,
@@ -20,8 +19,18 @@ interface Props {
 export default function BrandsTab({ token }: Props) {
   const [brands, setBrands] = useState<BrandDTO[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
+
+  // Filter & Search states
+  const [search, setSearch] = useState("");
+  const [visibilityFilter, setVisibilityFilter] = useState<"all" | "authorized" | "standard">("all");
+  const [proofFilter, setProofFilter] = useState<"all" | "verified" | "direct">("all");
+  const [skuFilter, setSkuFilter] = useState<"all" | "has_skus" | "empty">("all");
+  const [sortBy, setSortBy] = useState<"order" | "name_asc" | "name_desc" | "skus_desc" | "skus_asc">("order");
+
+  // Pagination states
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [itemsPerPage, setItemsPerPage] = useState<number>(9);
 
   // Add Brand modal state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -64,6 +73,11 @@ export default function BrandsTab({ token }: Props) {
   useEffect(() => {
     loadBrands();
   }, []);
+
+  // Reset to first page when any filter changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, visibilityFilter, proofFilter, skuFilter, sortBy, itemsPerPage]);
 
   async function loadBrands() {
     setIsLoading(true);
@@ -110,6 +124,22 @@ export default function BrandsTab({ token }: Props) {
     setCertPreviewName(null);
   };
 
+  // Clear all filters
+  const resetFilters = () => {
+    setSearch("");
+    setVisibilityFilter("all");
+    setProofFilter("all");
+    setSkuFilter("all");
+    setSortBy("order");
+  };
+
+  const hasActiveFilters =
+    search.trim() !== "" ||
+    visibilityFilter !== "all" ||
+    proofFilter !== "all" ||
+    skuFilter !== "all" ||
+    sortBy !== "order";
+
   // Submit Add Brand
   const handleCreateBrand = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,7 +153,6 @@ export default function BrandsTab({ token }: Props) {
     setSuccessMessage(null);
 
     try {
-      // 1. Upload logo if selected
       let uploadedLogoAsset: any = undefined;
       if (logoFile) {
         const logoRes = await uploadAssetApi(token, logoFile, "brands");
@@ -134,7 +163,6 @@ export default function BrandsTab({ token }: Props) {
         }
       }
 
-      // 2. Upload certificate document if selected
       let uploadedCertAsset: any = undefined;
       if (certFile) {
         const certRes = await uploadAssetApi(token, certFile, "certificates");
@@ -145,7 +173,6 @@ export default function BrandsTab({ token }: Props) {
         }
       }
 
-      // 3. Prepare payload
       const aliasesArray = addFormData.aliases
         ? addFormData.aliases
             .split(",")
@@ -241,17 +268,53 @@ export default function BrandsTab({ token }: Props) {
     setIsDeleting(false);
   };
 
-  const filteredBrands = brands.filter(
-    (b) =>
-      b.displayName.toLowerCase().includes(search.toLowerCase()) ||
-      (b.name && b.name.toLowerCase().includes(search.toLowerCase())) ||
-      (b.description && b.description.toLowerCase().includes(search.toLowerCase()))
-  );
+  // Filter and sort computation
+  const filteredBrands = useMemo(() => {
+    return brands
+      .filter((b) => {
+        // Search
+        const query = search.toLowerCase().trim();
+        if (query) {
+          const matchName = b.displayName.toLowerCase().includes(query) || (b.name && b.name.toLowerCase().includes(query));
+          const matchDesc = b.description && b.description.toLowerCase().includes(query);
+          if (!matchName && !matchDesc) return false;
+        }
+
+        // Visibility
+        if (visibilityFilter === "authorized" && !b.showOnSite) return false;
+        if (visibilityFilter === "standard" && b.showOnSite) return false;
+
+        // Dealer Proof
+        if (proofFilter === "verified" && b.dealerProof?.status !== "verified") return false;
+        if (proofFilter === "direct" && b.dealerProof?.status === "verified") return false;
+
+        // SKU count
+        if (skuFilter === "has_skus" && b.productCount <= 0) return false;
+        if (skuFilter === "empty" && b.productCount > 0) return false;
+
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortBy === "name_asc") return a.displayName.localeCompare(b.displayName);
+        if (sortBy === "name_desc") return b.displayName.localeCompare(a.displayName);
+        if (sortBy === "skus_desc") return b.productCount - a.productCount;
+        if (sortBy === "skus_asc") return a.productCount - b.productCount;
+        return 0; // default order preserved
+      });
+  }, [brands, search, visibilityFilter, proofFilter, skuFilter, sortBy]);
+
+  // Pagination calculations
+  const totalItems = filteredBrands.length;
+  const effectivePerPage = itemsPerPage === 999 ? totalItems : itemsPerPage;
+  const totalPages = Math.max(1, Math.ceil(totalItems / effectivePerPage));
+  const validCurrentPage = Math.min(currentPage, totalPages);
+  const startIndex = (validCurrentPage - 1) * effectivePerPage;
+  const paginatedBrands = filteredBrands.slice(startIndex, startIndex + effectivePerPage);
 
   return (
     <div>
       {/* Top Controls Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
         <div>
           <h2 className="font-headline-sm text-2xl font-bold uppercase text-slate-900 leading-tight">
             Authorized Brands ({brands.length})
@@ -262,26 +325,12 @@ export default function BrandsTab({ token }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Search Box */}
-          <div className="relative min-w-[220px] max-w-xs flex-1">
-            <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-slate-400">
-              search
-            </span>
-            <input
-              type="text"
-              placeholder="Search brands..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3.5 py-2 text-xs focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"
-            />
-          </div>
-
           {/* View Toggle: Cards vs Table */}
           <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
             <button
               type="button"
               onClick={() => setViewMode("cards")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 viewMode === "cards"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-500 hover:text-slate-900"
@@ -294,7 +343,7 @@ export default function BrandsTab({ token }: Props) {
             <button
               type="button"
               onClick={() => setViewMode("table")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 viewMode === "table"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-500 hover:text-slate-900"
@@ -319,6 +368,106 @@ export default function BrandsTab({ token }: Props) {
             <span className="material-symbols-outlined text-[18px]">add</span>
             <span>Add Brand</span>
           </button>
+        </div>
+      </div>
+
+      {/* FILTER & SEARCH TOOLBAR */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-3.5 mb-6 shadow-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
+          {/* Search Input */}
+          <div className="relative col-span-1 sm:col-span-2 md:col-span-1">
+            <span className="material-symbols-outlined absolute left-3 top-2.5 text-[17px] text-slate-400">
+              search
+            </span>
+            <input
+              type="text"
+              placeholder="Search name, aliases..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-3 py-1.5 text-xs focus:bg-white focus:border-secondary focus:outline-none"
+            />
+          </div>
+
+          {/* Visibility Filter */}
+          <div>
+            <select
+              value={visibilityFilter}
+              onChange={(e) => setVisibilityFilter(e.target.value as any)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+            >
+              <option value="all">All Visibility</option>
+              <option value="authorized">🟢 Authorized (Live)</option>
+              <option value="standard">⚪ Standard (Hidden)</option>
+            </select>
+          </div>
+
+          {/* Dealer Proof Filter */}
+          <div>
+            <select
+              value={proofFilter}
+              onChange={(e) => setProofFilter(e.target.value as any)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+            >
+              <option value="all">All Proofs</option>
+              <option value="verified">📜 Verified Certificate</option>
+              <option value="direct">Direct Supply Only</option>
+            </select>
+          </div>
+
+          {/* SKU Count Filter */}
+          <div>
+            <select
+              value={skuFilter}
+              onChange={(e) => setSkuFilter(e.target.value as any)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+            >
+              <option value="all">All Catalog Counts</option>
+              <option value="has_skus">Has Products (&gt;0)</option>
+              <option value="empty">No Products (0)</option>
+            </select>
+          </div>
+
+          {/* Sort Selector */}
+          <div>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as any)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono focus:bg-white focus:border-secondary focus:outline-none cursor-pointer"
+            >
+              <option value="order">Default Order</option>
+              <option value="name_asc">Name: A to Z</option>
+              <option value="name_desc">Name: Z to A</option>
+              <option value="skus_desc">Most Products</option>
+              <option value="skus_asc">Fewest Products</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Active Filter Summary & Clear Button */}
+        <div className="flex items-center justify-between pt-2.5 mt-2.5 border-t border-slate-100 text-[11px] text-slate-500 font-mono">
+          <div className="flex items-center gap-2">
+            <span>
+              Showing <strong className="text-slate-900">{paginatedBrands.length}</strong> of{" "}
+              <strong className="text-slate-900">{totalItems}</strong> matching brands
+              {totalItems !== brands.length && ` (filtered from ${brands.length})`}
+            </span>
+            {hasActiveFilters && (
+              <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-slate-900 font-bold text-[10px]">
+                Active Filters
+              </span>
+            )}
+          </div>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="text-secondary hover:text-slate-900 font-bold flex items-center gap-1 transition-colors cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[14px]">refresh</span>
+              <span>Reset Filters</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -359,15 +508,21 @@ export default function BrandsTab({ token }: Props) {
         <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-slate-400">
           <span className="material-symbols-outlined text-[48px] text-slate-300">verified</span>
           <p className="mt-2 text-sm text-slate-600 font-medium">
-            {search.trim()
-              ? "No brands found matching your search."
-              : "No authorized brands found in database."}
+            No brands found matching your current filter criteria.
           </p>
+          {hasActiveFilters && (
+            <button
+              onClick={resetFilters}
+              className="mt-3 px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+            >
+              Clear All Filters
+            </button>
+          )}
         </div>
       ) : viewMode === "cards" ? (
         /* ================= CARDS VIEW ================= */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredBrands.map((brand) => (
+          {paginatedBrands.map((brand) => (
             <div
               key={brand.id}
               className="bg-white rounded-3xl border border-slate-200 p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between group"
@@ -508,7 +663,7 @@ export default function BrandsTab({ token }: Props) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-body-md">
-                {filteredBrands.map((brand) => (
+                {paginatedBrands.map((brand) => (
                   <tr key={brand.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="p-4">
                       <div className="flex items-center gap-3">
@@ -617,6 +772,78 @@ export default function BrandsTab({ token }: Props) {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {/* ================= PAGINATION CONTROLS ================= */}
+      {!isLoading && filteredBrands.length > 0 && (
+        <div className="mt-6 p-4 rounded-2xl bg-white border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
+          {/* Per Page Selector & Summary */}
+          <div className="flex items-center gap-3 text-xs font-mono text-slate-600">
+            <span>Show</span>
+            <select
+              value={itemsPerPage}
+              onChange={(e) => setItemsPerPage(Number(e.target.value))}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-900 focus:outline-none focus:border-secondary cursor-pointer"
+            >
+              <option value={9}>9 / page</option>
+              <option value={18}>18 / page</option>
+              <option value={36}>36 / page</option>
+              <option value={999}>All ({totalItems})</option>
+            </select>
+            <span className="text-slate-400">|</span>
+            <span>
+              Showing {startIndex + 1}–{Math.min(startIndex + effectivePerPage, totalItems)} of {totalItems}
+            </span>
+          </div>
+
+          {/* Page Buttons */}
+          {totalPages > 1 && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={validCurrentPage <= 1}
+                className="h-8 w-8 rounded-xl border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                title="Previous Page"
+              >
+                <span className="material-symbols-outlined text-[18px]">chevron_left</span>
+              </button>
+
+              {Array.from({ length: totalPages }, (_, i) => i + 1)
+                .filter((p) => p === 1 || p === totalPages || Math.abs(p - validCurrentPage) <= 1)
+                .map((pageNum, idx, arr) => {
+                  const prev = arr[idx - 1];
+                  const showEllipsis = prev && pageNum - prev > 1;
+                  return (
+                    <React.Fragment key={pageNum}>
+                      {showEllipsis && <span className="px-1 text-xs text-slate-400 font-mono">…</span>}
+                      <button
+                        type="button"
+                        onClick={() => setCurrentPage(pageNum)}
+                        className={`h-8 min-w-[32px] px-2 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer ${
+                          validCurrentPage === pageNum
+                            ? "bg-slate-900 text-white shadow-xs"
+                            : "border border-slate-200 text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        {pageNum}
+                      </button>
+                    </React.Fragment>
+                  );
+                })}
+
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={validCurrentPage >= totalPages}
+                className="h-8 w-8 rounded-xl border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                title="Next Page"
+              >
+                <span className="material-symbols-outlined text-[18px]">chevron_right</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 
