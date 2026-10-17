@@ -38,51 +38,80 @@ export default function Navbar() {
 
   return (
     <header className="fixed top-0 left-0 w-full z-50 flex flex-col">
-      {/* Top Contact Strip & Division Switcher */}
-      <div className="w-full bg-[#1e3a8a] text-white text-[9px] sm:text-[11px] md:text-xs py-1 sm:py-1.5 shadow-md relative z-50">
-        <div className="max-w-[1440px] mx-auto px-margin flex flex-row justify-between items-center gap-2">
+      {/* Top Contact Strip & Division Switcher (Single Line Guaranteed across Mobile & Desktop) */}
+      <div className="w-full bg-[#1e3a8a] text-white text-[9px] sm:text-[11px] md:text-xs py-1 sm:py-1.5 shadow-md relative z-50 whitespace-nowrap overflow-hidden">
+        <div className="max-w-[1440px] mx-auto px-2.5 sm:px-margin flex flex-row justify-between items-center gap-1.5 sm:gap-3 flex-nowrap overflow-hidden">
           {/* Active Company Division Badge & Quick Switch */}
-          <div className="flex items-center gap-2 sm:gap-3 font-label-spec tracking-wider shrink-0">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 font-bold uppercase text-[10px] sm:text-[11px] text-secondary-fixed">
-              <span className="h-1.5 w-1.5 rounded-full bg-secondary" />
-              {isIndia ? "Beacon Trade India · Projects" : "Beacon Trade · Everyday Buyers"}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 font-label-spec tracking-wider shrink-0 min-w-0">
+            <span className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-white/15 px-2 sm:px-2.5 py-0.5 font-bold uppercase text-[9px] sm:text-[11px] text-secondary-fixed shrink-0">
+              <span className="h-1.5 w-1.5 rounded-full bg-secondary shrink-0" />
+              <span className="sm:hidden">{isIndia ? "Projects" : "Everyday Buyers"}</span>
+              <span className="hidden sm:inline">{isIndia ? "Beacon Trade India · Projects" : "Beacon Trade · Everyday Buyers"}</span>
             </span>
+
+            {/* Desktop Switch Button */}
             <button
               onClick={switchCompany}
               type="button"
-              className="hidden sm:inline-flex items-center gap-1 text-white/80 hover:text-secondary transition-colors underline-offset-2 hover:underline text-[11px] cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1 text-white/80 hover:text-secondary transition-colors underline-offset-2 hover:underline text-[11px] cursor-pointer shrink-0"
+              title="Switch between Retail & Corporate Project portals"
             >
               <span>{isIndia ? "Switch to Everyday Buyers (Beacon Trade)" : "Switch to Corporate & Projects (India)"}</span>
               <span className="material-symbols-outlined text-[14px]">swap_horiz</span>
             </button>
+
+            {/* Mobile Switch Icon Button */}
+            <button
+              onClick={switchCompany}
+              type="button"
+              className="sm:hidden inline-flex items-center gap-0.5 text-white/80 hover:text-secondary text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 transition-colors shrink-0 cursor-pointer"
+              title={isIndia ? "Switch to Everyday Buyers" : "Switch to Corporate & Projects"}
+            >
+              <span className="material-symbols-outlined text-[12px]">swap_horiz</span>
+              <span className="hidden xs:inline">{isIndia ? "Retail" : "Corp"}</span>
+            </button>
+
+            {/* Gateway Change Link */}
             <Link
               href={routes.gateway}
-              className="text-white/60 hover:text-white transition-colors text-[10px] sm:text-[11px] pl-1"
+              className="hidden md:inline text-white/60 hover:text-white transition-colors text-[10px] sm:text-[11px] pl-1 shrink-0"
               title="Return to Company Selection Gateway"
             >
               [Change]
             </Link>
           </div>
 
-          {/* Contact Details */}
-          <div className="flex items-center gap-3 sm:gap-6 font-label-spec tracking-wider shrink-0 justify-end">
+          {/* Contact Details (Icons on Mobile, Text on Desktop) */}
+          <div className="flex items-center gap-2 sm:gap-4 lg:gap-6 font-label-spec tracking-wider shrink-0 justify-end flex-nowrap">
+            {/* Email Icon / Link */}
             <a
               href="mailto:info@beacontrade.in"
-              className="hidden md:flex items-center gap-1 hover:text-secondary transition-colors"
+              className="flex items-center gap-1 hover:text-secondary text-white/90 transition-colors shrink-0"
+              title="Email: info@beacontrade.in"
             >
-              <span className="material-symbols-outlined text-[12px] sm:text-[14px]">mail</span>
-              <span>info@beacontrade.in</span>
+              <span className="material-symbols-outlined text-[13px] sm:text-[14px]">mail</span>
+              <span className="hidden md:inline">info@beacontrade.in</span>
             </a>
+
+            {/* Phone Call Link */}
             <a
               href="tel:+912227784090"
-              className="flex items-center gap-1 hover:text-secondary transition-colors"
+              className="flex items-center gap-1 hover:text-secondary text-white transition-colors shrink-0 font-mono font-medium"
+              title="Call: +91 22 2778 4090"
             >
-              <span className="material-symbols-outlined text-[12px] sm:text-[14px]">call</span>
-              <span>+91 22 2778 4090</span>
+              <span className="material-symbols-outlined text-[13px] sm:text-[14px] text-secondary">call</span>
+              <span className="hidden sm:inline">+91 22 2778 4090</span>
+              <span className="sm:hidden text-[9px] font-bold">Call</span>
             </a>
-            <div className="hidden lg:flex items-center gap-1 opacity-90 truncate">
-              <span className="material-symbols-outlined text-[12px] sm:text-[14px] shrink-0">location_on</span>
-              <span className="truncate">Turbhe MIDC, Navi Mumbai</span>
+
+            {/* Location */}
+            <div
+              className="flex items-center gap-1 hover:text-secondary text-white/85 transition-colors shrink-0 cursor-default"
+              title="Turbhe MIDC, Navi Mumbai"
+            >
+              <span className="material-symbols-outlined text-[13px] sm:text-[14px] text-slate-300">location_on</span>
+              <span className="hidden xl:inline">Turbhe MIDC, Navi Mumbai</span>
+              <span className="hidden md:inline xl:hidden">Navi Mumbai</span>
             </div>
           </div>
         </div>

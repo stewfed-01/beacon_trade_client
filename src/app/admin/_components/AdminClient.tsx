@@ -8,12 +8,13 @@ import { loginAdminApi, verifyAdminTokenApi, fetchAdminStatsApi } from "@/lib/ap
 // Modular tab components
 import DashboardTab from "./_tabs/DashboardTab";
 import LeadsTab from "./_tabs/LeadsTab";
+import CustomersTab from "./_tabs/CustomersTab";
 import ProductsTab from "./_tabs/ProductsTab";
 import BrandsTab from "./_tabs/BrandsTab";
 import ProjectsTab from "./_tabs/ProjectsTab";
 import QuotesTab from "./_tabs/QuotesTab";
 
-type AdminTab = "dashboard" | "leads" | "products" | "brands" | "projects" | "quotes";
+type AdminTab = "dashboard" | "leads" | "customers" | "products" | "brands" | "projects" | "quotes";
 
 interface AdminStats {
   totalProducts: number;
@@ -22,6 +23,7 @@ interface AdminStats {
   totalLeads: number;
   newLeads: number;
   recentLeads: any[];
+  totalCustomers?: number;
 }
 
 export default function AdminClient() {
@@ -250,6 +252,22 @@ export default function AdminClient() {
         </div>
 
         <div className="flex items-center gap-2.5 sm:gap-4 text-xs font-label-spec">
+          {/* Refresh Data button directly on Admin Header */}
+          <button
+            onClick={() => {
+              const token = localStorage.getItem("beacon_admin_token") || adminToken;
+              if (token) loadDashboardStats(token);
+            }}
+            disabled={isLoadingStats}
+            className="rounded-full bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white px-3 py-1.5 font-bold transition-all flex items-center gap-1.5 cursor-pointer text-xs disabled:opacity-50"
+            title="Refresh live database counts and dashboard data"
+          >
+            <span className={`material-symbols-outlined text-[16px] ${isLoadingStats ? "animate-spin text-secondary" : ""}`}>
+              refresh
+            </span>
+            <span className="hidden sm:inline">{isLoadingStats ? "Refreshing..." : "Refresh Data"}</span>
+          </button>
+
           <Link
             href={routes.home}
             target="_blank"
@@ -311,6 +329,7 @@ export default function AdminClient() {
               {[
                 { id: "dashboard", label: "Overview", icon: "dashboard" },
                 { id: "leads", label: "Leads & CRM", icon: "inbox" },
+                { id: "customers", label: "Customers CRM", icon: "group" },
                 { id: "products", label: "Products Catalog", icon: "inventory_2" },
                 { id: "brands", label: "Authorized Brands", icon: "verified" },
                 { id: "projects", label: "Showcase Projects", icon: "apartment" },
@@ -361,6 +380,7 @@ export default function AdminClient() {
               stats={stats}
               isLoading={isLoadingStats}
               lastUpdated={lastUpdated}
+              token={adminToken}
               onRefresh={() => {
                 const token = localStorage.getItem("beacon_admin_token") || adminToken;
                 if (token) loadDashboardStats(token);
@@ -373,6 +393,8 @@ export default function AdminClient() {
           )}
 
           {activeTab === "leads" && <LeadsTab token={adminToken} />}
+
+          {activeTab === "customers" && <CustomersTab token={adminToken} />}
 
           {activeTab === "products" && <ProductsTab token={adminToken} />}
 

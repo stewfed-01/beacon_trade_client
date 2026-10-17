@@ -536,6 +536,29 @@ export async function updateAdminProductStockApi(
 }
 
 /**
+ * Create product (admin)
+ */
+export async function createAdminProductApi(
+  token: string,
+  data: Record<string, any>
+): Promise<{ success: boolean; data?: any; message?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/api/products`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(data),
+    });
+    const json = await res.json();
+    return { success: res.ok && json.success, data: json.data, message: json.message };
+  } catch (error: any) {
+    return { success: false, message: error.message };
+  }
+}
+
+/**
  * Update product details (admin)
  */
 export async function updateAdminProductApi(
@@ -581,6 +604,29 @@ export async function deleteAdminProductApi(
 }
 
 /**
+ * Create brand (admin)
+ */
+export async function createAdminBrandApi(
+  token: string,
+  data: Record<string, any>
+): Promise<{ success: boolean; data?: any; message?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/api/brands`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(data),
+    });
+    const json = await res.json();
+    return { success: res.ok && json.success, data: json.data, message: json.message };
+  } catch (error: any) {
+    return { success: false, message: error.message };
+  }
+}
+
+/**
  * Update brand details (admin)
  */
 export async function updateAdminBrandApi(
@@ -620,6 +666,29 @@ export async function deleteAdminBrandApi(
     });
     const json = await res.json();
     return { success: res.ok && json.success, message: json.message };
+  } catch (error: any) {
+    return { success: false, message: error.message };
+  }
+}
+
+/**
+ * Create project (admin)
+ */
+export async function createAdminProjectApi(
+  token: string,
+  data: Record<string, any>
+): Promise<{ success: boolean; data?: any; message?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/api/projects`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(data),
+    });
+    const json = await res.json();
+    return { success: res.ok && json.success, data: json.data, message: json.message };
   } catch (error: any) {
     return { success: false, message: error.message };
   }
@@ -837,4 +906,238 @@ export async function updateAdminQuoteApi(
     return { success: false, message: error.message };
   }
 }
+
+export interface AdminCounterData {
+  year: number;
+  counterName: string;
+  currentSeq: number;
+  nextSeq: number;
+  nextQuoteNumber: string;
+}
+
+/**
+ * Fetch quote counter status (admin)
+ */
+export async function fetchAdminCounterApi(
+  token: string,
+  year?: number
+): Promise<{ success: boolean; data?: AdminCounterData; message?: string }> {
+  try {
+    const url = year ? `${API_BASE}/api/admin/counter?year=${year}` : `${API_BASE}/api/admin/counter`;
+    const res = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    const json = await res.json();
+    return { success: res.ok && json.success, data: json.data, message: json.message };
+  } catch (error: any) {
+    return { success: false, message: error.message };
+  }
+}
+
+/**
+ * Update quote sequence counter and year (admin)
+ */
+export async function updateAdminCounterApi(
+  token: string,
+  data: { year: number; seq: number }
+): Promise<{ success: boolean; data?: AdminCounterData; message?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/api/admin/counter`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(data),
+    });
+    const json = await res.json();
+    return { success: res.ok && json.success, data: json.data, message: json.message };
+  } catch (error: any) {
+    return { success: false, message: error.message };
+  }
+}
+
+/* ========================================================
+   Customer CRM Admin APIs
+   ======================================================== */
+
+export interface CustomerNote {
+  _id?: string;
+  text: string;
+  byName?: string;
+  at: string;
+}
+
+export interface CustomerDTO {
+  _id: string;
+  name: string;
+  company?: string;
+  type: string;
+  phone: string;
+  altPhones?: string[];
+  email?: string;
+  city?: string;
+  address?: string;
+  gstin?: string;
+  firstSource?: string;
+  notes?: CustomerNote[];
+  tags?: string[];
+  stats: {
+    leads: number;
+    quotes: number;
+    orders: number;
+    lastEnquiryAt?: string;
+    lastOrderAt?: string;
+  };
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  sameNameCount?: number;
+  hasSameName?: boolean;
+}
+
+export interface CustomerDetailDTO extends CustomerDTO {
+  sameNameCustomers?: CustomerDTO[];
+  quotes?: any[];
+  leads?: any[];
+}
+
+export interface FetchCustomersResult {
+  success: boolean;
+  total: number;
+  page?: number;
+  totalPages?: number;
+  duplicateNamesCount: number;
+  data: CustomerDTO[];
+  message?: string;
+}
+
+/**
+ * Fetch all customers with optional search, type filter, and sameNameOnly filter
+ */
+export async function fetchAdminCustomersApi(
+  token: string,
+  params: Record<string, string> = {}
+): Promise<FetchCustomersResult> {
+  try {
+    const query = new URLSearchParams(params).toString();
+    const res = await fetch(`${API_BASE}/api/customers?${query}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    const json = await res.json();
+    return {
+      success: res.ok && json.success,
+      total: json.total || 0,
+      page: json.page || 1,
+      totalPages: json.totalPages || 1,
+      duplicateNamesCount: json.duplicateNamesCount || 0,
+      data: json.data || [],
+      message: json.message,
+    };
+  } catch (error: any) {
+    return {
+      success: false,
+      total: 0,
+      duplicateNamesCount: 0,
+      data: [],
+      message: error.message,
+    };
+  }
+}
+
+/**
+ * Fetch a single customer's full profile including linked quotes/leads and same-name customers
+ */
+export async function fetchAdminCustomerByIdApi(
+  token: string,
+  id: string
+): Promise<{ success: boolean; data?: CustomerDetailDTO; message?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/api/customers/${id}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    const json = await res.json();
+    return { success: res.ok && json.success, data: json.data, message: json.message };
+  } catch (error: any) {
+    return { success: false, message: error.message };
+  }
+}
+
+/**
+ * Update customer details
+ */
+export async function updateAdminCustomerApi(
+  token: string,
+  id: string,
+  data: Partial<CustomerDTO>
+): Promise<{ success: boolean; data?: CustomerDTO; message?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/api/customers/${id}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(data),
+    });
+    const json = await res.json();
+    return { success: res.ok && json.success, data: json.data, message: json.message };
+  } catch (error: any) {
+    return { success: false, message: error.message };
+  }
+}
+
+/**
+ * Add an internal note to customer profile
+ */
+export async function addAdminCustomerNoteApi(
+  token: string,
+  id: string,
+  text: string,
+  byName?: string
+): Promise<{ success: boolean; data?: CustomerNote[]; message?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/api/customers/${id}/notes`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ text, byName }),
+    });
+    const json = await res.json();
+    return { success: res.ok && json.success, data: json.data, message: json.message };
+  } catch (error: any) {
+    return { success: false, message: error.message };
+  }
+}
+
+/**
+ * Delete a customer record
+ */
+export async function deleteAdminCustomerApi(
+  token: string,
+  id: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/api/customers/${id}`, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    const json = await res.json();
+    return { success: res.ok && json.success, message: json.message };
+  } catch (error: any) {
+    return { success: false, message: error.message };
+  }
+}
+
+
 
