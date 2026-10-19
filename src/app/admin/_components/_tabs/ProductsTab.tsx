@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import Link from "next/link";
 import {
   fetchAllProducts,
@@ -11,6 +11,7 @@ import {
   updateAdminProductApi,
   deleteAdminProductApi,
   uploadAssetApi,
+  deleteAssetApi,
 } from "@/lib/api";
 import { routes } from "@/lib/site";
 import type { ProductDTO, StockStatus, BrandDTO, CategoryDTO } from "@/lib/types";
@@ -18,6 +19,7 @@ import type { ProductDTO, StockStatus, BrandDTO, CategoryDTO } from "@/lib/types
 interface Props {
   token: string;
 }
+
 
 export default function ProductsTab({ token }: Props) {
   const [products, setProducts] = useState<ProductDTO[]>([]);
@@ -118,6 +120,13 @@ export default function ProductsTab({ token }: Props) {
     description: "",
     mainUse: "",
     surfaces: "",
+    standards: "",
+    sizes: "",
+    colours: "",
+    searchKeywords: "",
+    isFeatured: false,
+    isPopular: false,
+    specs: [] as { label: string; value: string }[],
     datasheetRequiresPhone: true,
   });
   const [existingImages, setExistingImages] = useState<{ url: string; alt?: string }[]>([]);
@@ -128,9 +137,15 @@ export default function ProductsTab({ token }: Props) {
   const [editDatasheetPreviewName, setEditDatasheetPreviewName] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
+  // Image replacement & clipboard paste state
+  const replaceImageIndexRef = useRef<number | null>(null);
+  const replaceFileInputRef = useRef<HTMLInputElement>(null);
+  const [pasteNotification, setPasteNotification] = useState<string | null>(null);
+
   // Delete product state
   const [deletingProduct, setDeletingProduct] = useState<ProductDTO | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
 
   // Notifications
   const [actionError, setActionError] = useState<string | null>(null);
@@ -389,6 +404,16 @@ export default function ProductsTab({ token }: Props) {
       description: prod.description || "",
       mainUse: prod.mainUse || "",
       surfaces: Array.isArray(prod.surfaces) ? prod.surfaces.join(", ") : "",
+      standards: Array.isArray(prod.standards) ? prod.standards.join(", ") : "",
+      sizes: Array.isArray(prod.sizes) ? prod.sizes.map((s) => s.label).join(", ") : "",
+      colours: Array.isArray(prod.colours) ? prod.colours.map((c) => c.name).join(", ") : "",
+      searchKeywords: Array.isArray(prod.searchKeywords) ? prod.searchKeywords.join(", ") : "",
+      isFeatured: Boolean(prod.isFeatured),
+      isPopular: Boolean(prod.isPopular),
+      specs:
+        Array.isArray(prod.specs) && prod.specs.length > 0
+          ? prod.specs.map((s) => ({ label: s.label, value: s.value }))
+          : [],
       datasheetRequiresPhone: prod.datasheetRequiresPhone !== false,
     });
 
@@ -399,6 +424,156 @@ export default function ProductsTab({ token }: Props) {
     setEditDatasheetFile(null);
     setEditDatasheetPreviewName(null);
     setActionError(null);
+    setPasteNotification(null);
+  };
+
+  // Clipboard Image Paste Handler (supports Ctrl+V anywhere on the modal)
+  const handlePasteImage = useCallback(
+    (e: React.ClipboardEvent | ClipboardEvent, isEditMode: boolean = true) => {
+      const clipboardData =
+        (e as React.ClipboardEvent).clipboardData || (window.event as any)?.clipboardData;
+      if (!clipboardData) return;
+
+      const items = Array.from(clipboardData.items || []);
+      const imageItems = items.filter((item: any) => item.type && item.type.startsWith("image/"));
+
+      if (imageItems.length > 0) {
+        e.preventDefault();
+        const files: File[] = [];
+        for (const item of imageItems) {
+          const blob = (item as any).getAsFile();
+          if (blob) {
+            const ext = blob.type.split("/")[1] || "png";
+            const file = new File(
+              [blob],
+              `clipboard_image_${Date.now()}.${ext}`,
+              { type: blob.type }
+            );
+            files.push(file);
+          }
+        }
+
+        if (files.length > 0) {
+          if (isEditMode) {
+            setEditImageFiles((prev) => [...prev, ...files].slice(0, 8));
+            setEditImagePreviews((prev) => [
+              ...prev,
+              ...files.map((f) => URL.createObjectURL(f)),
+            ]);
+          } else {
+            setSelectedImageFiles((prev) => [...prev, ...files].slice(0, 8));
+            setImagePreviews((prev) => [
+              ...prev,
+              ...files.map((f) => URL.createObjectURL(f)),
+            ]);
+          }
+          setPasteNotification("📋 Image pasted from clipboard!");
+          setTimeout(() => setPasteNotification(null), 3000);
+        }
+      }
+    },
+    []
+  );
+
+  // Global window paste listener when an image modal is open
+  useEffect(() => {
+    const handleGlobalPaste = (e: ClipboardEvent) => {
+      if (editingProduct) {
+        handlePasteImage(e, true);
+      } else if (isAddModalOpen) {
+        handlePasteImage(e, false);
+      }
+    };
+    window.addEventListener("paste", handleGlobalPaste);
+    return () => window.removeEventListener("paste", handleGlobalPaste);
+  }, [editingProduct, isAddModalOpen, handlePasteImage]);
+
+  // Click-to-paste button using Navigator Clipboard API
+  const handlePasteButtonClick = async (isEditMode: boolean = true) => {
+    try {
+      if (!navigator.clipboard?.read) {
+        setActionError("Direct clipboard access not allowed by browser. Please press Ctrl + V on this modal.");
+        return;
+      }
+      const clipboardItems = await navigator.clipboard.read();
+      const files: File[] = [];
+      for (const item of clipboardItems) {
+        for (const type of item.types) {
+          if (type.startsWith("image/")) {
+            const blob = await item.getType(type);
+            const ext = type.split("/")[1] || "png";
+            const file = new File([blob], `clipboard_image_${Date.now()}.${ext}`, { type });
+            files.push(file);
+          }
+        }
+      }
+      if (files.length > 0) {
+        if (isEditMode) {
+          setEditImageFiles((prev) => [...prev, ...files].slice(0, 8));
+          setEditImagePreviews((prev) => [
+            ...prev,
+            ...files.map((f) => URL.createObjectURL(f)),
+          ]);
+        } else {
+          setSelectedImageFiles((prev) => [...prev, ...files].slice(0, 8));
+          setImagePreviews((prev) => [
+            ...prev,
+            ...files.map((f) => URL.createObjectURL(f)),
+          ]);
+        }
+        setPasteNotification("📋 Image pasted from clipboard!");
+        setTimeout(() => setPasteNotification(null), 3000);
+      } else {
+        setActionError("No image found in clipboard. Copy an image first, then paste.");
+      }
+    } catch {
+      setActionError("Direct clipboard read blocked by browser permissions. Please press Ctrl + V to paste.");
+    }
+  };
+
+  // Replace individual existing image handler
+  const handleReplaceExistingImageClick = (index: number) => {
+    replaceImageIndexRef.current = index;
+    replaceFileInputRef.current?.click();
+  };
+
+  const handleReplaceFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    const index = replaceImageIndexRef.current;
+    if (file && index !== null && index >= 0 && index < existingImages.length) {
+      // Remove old image from existing (which queues it for deletion from Cloudinary upon save)
+      setExistingImages((prev) => prev.filter((_, i) => i !== index));
+      // Add replacement file
+      setEditImageFiles((prev) => [...prev, file]);
+      setEditImagePreviews((prev) => [...prev, URL.createObjectURL(file)]);
+      setPasteNotification(`Image #${index + 1} marked for replacement with "${file.name}".`);
+      setTimeout(() => setPasteNotification(null), 3500);
+    }
+    if (e.target) e.target.value = "";
+    replaceImageIndexRef.current = null;
+  };
+
+  // Specification row helpers
+  const handleAddEditSpecRow = () => {
+    setEditFormData((prev) => ({
+      ...prev,
+      specs: [...prev.specs, { label: "", value: "" }],
+    }));
+  };
+
+  const handleUpdateEditSpecRow = (index: number, field: "label" | "value", val: string) => {
+    setEditFormData((prev) => {
+      const updated = [...prev.specs];
+      updated[index] = { ...updated[index], [field]: val };
+      return { ...prev, specs: updated };
+    });
+  };
+
+  const handleRemoveEditSpecRow = (index: number) => {
+    setEditFormData((prev) => ({
+      ...prev,
+      specs: prev.specs.filter((_, i) => i !== index),
+    }));
   };
 
   const handleEditImagesSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -476,6 +651,38 @@ export default function ProductsTab({ token }: Props) {
             .filter(Boolean)
         : [];
 
+      const standardsArray = editFormData.standards
+        ? editFormData.standards
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [];
+
+      const sizesArray = editFormData.sizes
+        ? editFormData.sizes
+            .split(",")
+            .map((s) => ({ label: s.trim() }))
+            .filter((s) => s.label)
+        : [];
+
+      const coloursArray = editFormData.colours
+        ? editFormData.colours
+            .split(",")
+            .map((c) => ({ name: c.trim() }))
+            .filter((c) => c.name)
+        : [];
+
+      const keywordsArray = editFormData.searchKeywords
+        ? editFormData.searchKeywords
+            .split(",")
+            .map((k) => k.trim())
+            .filter(Boolean)
+        : [];
+
+      const validSpecs = editFormData.specs
+        .filter((s) => s.label.trim() && s.value.trim())
+        .map((s) => ({ label: s.label.trim(), value: s.value.trim() }));
+
       const payload: Record<string, any> = {
         name: editFormData.name.trim(),
         code: editFormData.code.trim().toUpperCase(),
@@ -488,6 +695,13 @@ export default function ProductsTab({ token }: Props) {
         description: editFormData.description.trim() || undefined,
         mainUse: editFormData.mainUse.trim() || undefined,
         surfaces: surfacesArray,
+        standards: standardsArray,
+        sizes: sizesArray,
+        colours: coloursArray,
+        searchKeywords: keywordsArray,
+        specs: validSpecs,
+        isFeatured: Boolean(editFormData.isFeatured),
+        isPopular: Boolean(editFormData.isPopular),
         images: finalImages,
         datasheetRequiresPhone: editFormData.datasheetRequiresPhone,
         pricing: {
@@ -514,7 +728,9 @@ export default function ProductsTab({ token }: Props) {
           prev.map((p) => (p.id === editingProduct.id ? { ...p, ...res.data } : p))
         );
         setEditingProduct(null);
-        setSuccessMessage(`Product "${res.data.name}" updated successfully.`);
+        setSuccessMessage(
+          `Product "${res.data.name}" updated successfully. Any replaced or removed images were purged from Cloudinary.`
+        );
       } else {
         setActionError(res.message || "Failed to update product.");
       }
@@ -524,6 +740,7 @@ export default function ProductsTab({ token }: Props) {
       setIsSaving(false);
     }
   };
+
 
   const handleDeleteConfirm = async () => {
     if (!deletingProduct) return;
@@ -1544,19 +1761,24 @@ export default function ProductsTab({ token }: Props) {
                 </div>
               </div>
 
-              {/* CLOUDINARY PRODUCT IMAGES (MULTIPLE) */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-                <label className="block font-bold text-slate-800 uppercase tracking-wider mb-1.5 flex items-center justify-between">
-                  <span>Product Images (Cloudinary)</span>
+              {/* CLOUDINARY PRODUCT IMAGES (MULTIPLE & CLIPBOARD PASTE) */}
+              <div
+                className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200"
+                onPaste={(e) => handlePasteImage(e, false)}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
+                  <label className="block font-bold text-slate-800 uppercase tracking-wider text-xs">
+                    Product Images (Cloudinary)
+                  </label>
                   <span className="text-[10px] text-slate-400 font-mono">Up to 8 Images (PNG, JPG, WebP)</span>
-                </label>
+                </div>
 
                 {imagePreviews.length > 0 && (
                   <div className="flex items-center gap-2.5 flex-wrap mb-3">
                     {imagePreviews.map((src, idx) => (
                       <div
                         key={idx}
-                        className="relative h-16 w-16 rounded-xl border border-slate-300 p-1 bg-white flex items-center justify-center overflow-hidden"
+                        className="relative h-20 w-20 rounded-xl border border-slate-300 p-1 bg-white flex items-center justify-center overflow-hidden shadow-2xs"
                       >
                         <img src={src} alt={`Preview ${idx}`} className="h-full w-full object-contain" />
                         <button
@@ -1577,14 +1799,31 @@ export default function ProductsTab({ token }: Props) {
                   </div>
                 )}
 
-                <input
-                  type="file"
-                  multiple
-                  accept="image/*"
-                  onChange={handleImagesSelect}
-                  className="text-xs file:mr-2.5 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white hover:file:bg-slate-800 cursor-pointer"
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer transition-colors shadow-2xs">
+                    <span className="material-symbols-outlined text-[16px]">add_photo_alternate</span>
+                    <span>Browse Images...</span>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/*"
+                      onChange={handleImagesSelect}
+                      className="hidden"
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() => handlePasteButtonClick(false)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 text-xs font-bold cursor-pointer transition-colors shadow-2xs"
+                    title="Paste copied screenshot or image from clipboard (or press Ctrl + V)"
+                  >
+                    <span className="material-symbols-outlined text-[16px] text-amber-700">content_paste</span>
+                    <span>Paste Image (Ctrl + V)</span>
+                  </button>
+                </div>
               </div>
+
 
               {/* CLOUDINARY TECHNICAL DATASHEET (PDF) */}
               <div className="p-3.5 rounded-2xl bg-blue-50/50 border border-blue-200/80">
@@ -1766,6 +2005,13 @@ export default function ProductsTab({ token }: Props) {
               </button>
             </div>
 
+            {pasteNotification && (
+              <div className="mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-bold flex items-center gap-2 animate-in fade-in">
+                <span className="material-symbols-outlined text-[18px] text-emerald-600">content_paste</span>
+                <span>{pasteNotification}</span>
+              </div>
+            )}
+
             {actionError && (
               <div className="mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
                 <span className="material-symbols-outlined text-[18px]">error</span>
@@ -1886,40 +2132,85 @@ export default function ProductsTab({ token }: Props) {
                 </div>
               </div>
 
-              {/* CLOUDINARY PRODUCT IMAGES (EDIT & REPLACE) */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-                <label className="block font-bold text-slate-800 uppercase tracking-wider mb-1.5 flex items-center justify-between">
-                  <span>Product Images (Cloudinary)</span>
-                  <span className="text-[10px] text-slate-400 font-mono">Up to 8 Images</span>
-                </label>
+              {/* CLOUDINARY PRODUCT IMAGES (EDIT, REPLACE & CLIPBOARD PASTE) */}
+              <div
+                className="p-4 rounded-2xl bg-slate-50 border border-slate-200"
+                onPaste={(e) => handlePasteImage(e, true)}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2.5">
+                  <div>
+                    <label className="block font-bold text-slate-800 uppercase tracking-wider text-xs">
+                      Product Images (Cloudinary)
+                    </label>
+                    <p className="text-[11px] text-slate-500">
+                      Upload from disk, paste screenshot directly (<kbd className="px-1 py-0.2 bg-slate-200 text-slate-700 rounded font-bold text-[9px]">Ctrl+V</kbd>), or replace individual photos.
+                    </p>
+                  </div>
+                  <span className="text-[10px] text-slate-400 font-mono self-start sm:self-auto">
+                    Up to 8 Images
+                  </span>
+                </div>
+
+                {/* Hidden replace file input */}
+                <input
+                  type="file"
+                  ref={replaceFileInputRef}
+                  className="hidden"
+                  accept="image/*"
+                  onChange={handleReplaceFileInputChange}
+                />
 
                 {/* Existing Images Gallery */}
                 {existingImages.length > 0 && (
-                  <div className="mb-3">
-                    <p className="text-[10px] font-mono text-slate-500 mb-1.5 font-bold uppercase">
-                      Current Images ({existingImages.length}):
+                  <div className="mb-3.5">
+                    <p className="text-[10px] font-mono text-slate-600 mb-1.5 font-bold uppercase flex items-center justify-between">
+                      <span>Current Saved Images ({existingImages.length}):</span>
+                      <span className="text-[9px] text-slate-400 font-normal">Replaced/deleted photos are purged from Cloudinary</span>
                     </p>
-                    <div className="flex items-center gap-2.5 flex-wrap">
+                    <div className="flex items-center gap-3 flex-wrap">
                       {existingImages.map((img, idx) => (
                         <div
                           key={`existing-${idx}`}
-                          className="relative h-16 w-16 rounded-xl border border-slate-300 p-1 bg-white flex items-center justify-center overflow-hidden group shadow-2xs"
+                          className="relative h-20 w-20 rounded-xl border border-slate-300 p-1 bg-white flex flex-col items-center justify-center overflow-hidden group shadow-2xs hover:border-secondary transition-all"
                         >
                           <img
                             src={img.url}
                             alt={img.alt || `Product Image ${idx + 1}`}
                             className="h-full w-full object-contain"
                           />
+
+                          {/* Hover action bar */}
+                          <div className="absolute inset-0 bg-slate-900/80 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1 p-1">
+                            <button
+                              type="button"
+                              onClick={() => handleReplaceExistingImageClick(idx)}
+                              className="w-full text-[9px] font-bold py-0.5 rounded bg-secondary hover:bg-secondary-fixed text-slate-950 uppercase cursor-pointer"
+                              title="Replace this image with a new file"
+                            >
+                              Replace
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveExistingImage(idx)}
+                              className="w-full text-[9px] font-bold py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white uppercase cursor-pointer"
+                              title="Remove and delete from Cloudinary upon save"
+                            >
+                              Delete
+                            </button>
+                          </div>
+
+                          {/* Delete × button always accessible */}
                           <button
                             type="button"
                             onClick={() => handleRemoveExistingImage(idx)}
-                            className="absolute top-0.5 right-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded-full h-4 w-4 flex items-center justify-center text-[10px] font-bold cursor-pointer transition-colors"
-                            title="Remove existing image"
+                            className="absolute top-0.5 right-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded-full h-4 w-4 flex items-center justify-center text-[10px] font-bold cursor-pointer transition-colors shadow-xs"
+                            title="Remove image"
                           >
                             ×
                           </button>
+
                           {idx === 0 && (
-                            <span className="absolute bottom-0 inset-x-0 bg-slate-900/80 text-[8px] font-mono text-white text-center py-0.2">
+                            <span className="absolute bottom-0 inset-x-0 bg-slate-900/90 text-[8px] font-mono text-white text-center py-0.2">
                               Cover
                             </span>
                           )}
@@ -1931,16 +2222,16 @@ export default function ProductsTab({ token }: Props) {
 
                 {/* Newly Added Images Previews */}
                 {editImagePreviews.length > 0 && (
-                  <div className="mb-3">
+                  <div className="mb-3.5">
                     <p className="text-[10px] font-mono text-emerald-700 mb-1.5 font-bold uppercase flex items-center gap-1">
                       <span className="material-symbols-outlined text-[13px]">cloud_upload</span>
-                      <span>New Images to Upload ({editImagePreviews.length}):</span>
+                      <span>New Images Ready to Upload ({editImagePreviews.length}):</span>
                     </p>
                     <div className="flex items-center gap-2.5 flex-wrap">
                       {editImagePreviews.map((src, idx) => (
                         <div
                           key={`new-${idx}`}
-                          className="relative h-16 w-16 rounded-xl border border-emerald-400 p-1 bg-white flex items-center justify-center overflow-hidden shadow-2xs"
+                          className="relative h-20 w-20 rounded-xl border-2 border-dashed border-emerald-500 p-1 bg-white flex items-center justify-center overflow-hidden shadow-2xs"
                         >
                           <img
                             src={src}
@@ -1950,35 +2241,50 @@ export default function ProductsTab({ token }: Props) {
                           <button
                             type="button"
                             onClick={() => handleRemoveNewImage(idx)}
-                            className="absolute top-0.5 right-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded-full h-4 w-4 flex items-center justify-center text-[10px] font-bold cursor-pointer transition-colors"
+                            className="absolute top-0.5 right-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded-full h-4 w-4 flex items-center justify-center text-[10px] font-bold cursor-pointer transition-colors shadow-xs"
                             title="Remove new image"
                           >
                             ×
                           </button>
-                          {existingImages.length === 0 && idx === 0 && (
-                            <span className="absolute bottom-0 inset-x-0 bg-emerald-700/90 text-[8px] font-mono text-white text-center py-0.2">
-                              Cover
-                            </span>
-                          )}
+                          <span className="absolute bottom-0 inset-x-0 bg-emerald-700/90 text-[8px] font-mono text-white text-center py-0.2">
+                            New
+                          </span>
                         </div>
                       ))}
                     </div>
                   </div>
                 )}
 
-                <div className="flex items-center gap-2">
-                  <input
-                    type="file"
-                    multiple
-                    accept="image/*"
-                    onChange={handleEditImagesSelect}
-                    className="text-xs file:mr-2.5 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white hover:file:bg-slate-800 cursor-pointer"
-                  />
-                  <span className="text-[10px] text-slate-500">
-                    Add more photos to gallery
+                {/* Upload & Clipboard Toolbar */}
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer transition-colors shadow-2xs">
+                    <span className="material-symbols-outlined text-[16px]">add_photo_alternate</span>
+                    <span>Browse Image Files...</span>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/*"
+                      onChange={handleEditImagesSelect}
+                      className="hidden"
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() => handlePasteButtonClick(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 text-xs font-bold cursor-pointer transition-colors shadow-2xs"
+                    title="Paste copied screenshot or image from clipboard (or press Ctrl + V)"
+                  >
+                    <span className="material-symbols-outlined text-[16px] text-amber-700">content_paste</span>
+                    <span>Paste from Clipboard (Ctrl + V)</span>
+                  </button>
+
+                  <span className="text-[10px] text-slate-500 font-mono">
+                    Any screenshot or copied picture can be pasted instantly.
                   </span>
                 </div>
               </div>
+
 
               {/* CLOUDINARY TECHNICAL DATASHEET (PDF) */}
               <div className="p-3.5 rounded-2xl bg-blue-50/50 border border-blue-200/80">
@@ -2166,6 +2472,162 @@ export default function ProductsTab({ token }: Props) {
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
                 />
               </div>
+
+              {/* Sizes & Colours */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Available Sizes / Packaging (comma-separated)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 300 ml, 600 ml sausage, 20 kg pail"
+                    value={editFormData.sizes}
+                    onChange={(e) => setEditFormData({ ...editFormData, sizes: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Available Colours (comma-separated)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Black, White, Clear, Grey, Bronze"
+                    value={editFormData.colours}
+                    onChange={(e) => setEditFormData({ ...editFormData, colours: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Compliance Standards & Search Keywords */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Standards / Badges (comma-separated)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. ASTM C1184, IS 2553, ETA Option 1"
+                    value={editFormData.standards}
+                    onChange={(e) => setEditFormData({ ...editFormData, standards: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Search Keywords / Tags (comma-separated)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. structural silicone, dow, neutral cure, 789"
+                    value={editFormData.searchKeywords}
+                    onChange={(e) => setEditFormData({ ...editFormData, searchKeywords: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Merchandising Flags (Popular & Featured) */}
+              <div className="p-3.5 rounded-2xl bg-amber-50/50 border border-amber-200/80 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={editFormData.isPopular}
+                    onChange={(e) => setEditFormData({ ...editFormData, isPopular: e.target.checked })}
+                    className="rounded border-amber-300 text-amber-500 focus:ring-amber-400 h-4 w-4"
+                  />
+                  <div>
+                    <span className="font-bold text-slate-900 block text-xs">Popular Item (Showcase on /products)</span>
+                    <span className="text-[11px] text-slate-500 block">Shown in &quot;Core items, ready to quote&quot; section</span>
+                  </div>
+                </label>
+
+                <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={editFormData.isFeatured}
+                    onChange={(e) => setEditFormData({ ...editFormData, isFeatured: e.target.checked })}
+                    className="rounded border-amber-300 text-amber-500 focus:ring-amber-400 h-4 w-4"
+                  />
+                  <div>
+                    <span className="font-bold text-slate-900 block text-xs">Featured Item</span>
+                    <span className="text-[11px] text-slate-500 block">Highlighted in homepage and priority catalog showcases</span>
+                  </div>
+                </label>
+              </div>
+
+              {/* TECHNICAL SPECIFICATIONS TABLE (DYNAMIC ROWS) */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="flex items-center justify-between mb-2.5">
+                  <div>
+                    <label className="block font-bold text-slate-800 uppercase tracking-wider text-xs">
+                      Technical Specifications (Table)
+                    </label>
+                    <p className="text-[11px] text-slate-500">
+                      Edit or fix product specifications shown on cards and detail sheets
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddEditSpecRow}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition-colors cursor-pointer shadow-2xs"
+                  >
+                    <span className="material-symbols-outlined text-[15px]">add</span>
+                    <span>Add Spec Row</span>
+                  </button>
+                </div>
+
+                {editFormData.specs.length === 0 ? (
+                  <div className="p-4 rounded-xl border border-dashed border-slate-300 bg-white text-center text-slate-400">
+                    <span className="material-symbols-outlined text-[24px] mb-1">list_alt</span>
+                    <p className="text-[11px]">No technical specification rows added yet.</p>
+                    <button
+                      type="button"
+                      onClick={handleAddEditSpecRow}
+                      className="mt-1.5 text-xs font-bold text-secondary hover:underline cursor-pointer"
+                    >
+                      + Add Specification Row (e.g. Cure Type, Specific Gravity, Cure Time)
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                    {editFormData.specs.map((row, sIdx) => (
+                      <div
+                        key={sIdx}
+                        className="flex items-center gap-2 bg-white p-2 rounded-xl border border-slate-200 shadow-2xs"
+                      >
+                        <input
+                          type="text"
+                          placeholder="Specification (e.g. Cure Type, Shore A, VOC)"
+                          value={row.label}
+                          onChange={(e) => handleUpdateEditSpecRow(sIdx, "label", e.target.value)}
+                          className="w-1/2 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium focus:border-secondary focus:outline-none"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Value (e.g. Neutral, 38, < 50 g/L)"
+                          value={row.value}
+                          onChange={(e) => handleUpdateEditSpecRow(sIdx, "value", e.target.value)}
+                          className="w-1/2 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-secondary focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveEditSpecRow(sIdx)}
+                          className="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 cursor-pointer transition-colors"
+                          title="Remove this specification row"
+                        >
+                          <span className="material-symbols-outlined text-[16px]">delete</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
 
               <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 sticky bottom-0 bg-white py-2">
                 <button

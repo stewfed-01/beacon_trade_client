@@ -576,8 +576,33 @@ export async function uploadAssetApi(
 }
 
 /**
+ * Delete asset from Cloudinary (admin)
+ */
+export async function deleteAssetApi(
+  token: string,
+  publicIdOrUrl: string,
+  resourceType: "image" | "raw" | "video" = "image"
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/api/upload`, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ public_id: publicIdOrUrl, resource_type: resourceType }),
+    });
+    const json = await res.json();
+    return { success: res.ok && json.success, message: json.message };
+  } catch (error: any) {
+    return { success: false, message: error.message };
+  }
+}
+
+/**
  * Create product (admin) - supports JSON or FormData with images/datasheet
  */
+
 export async function createAdminProductApi(
   token: string,
   data: Record<string, any> | FormData
