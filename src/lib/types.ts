@@ -90,8 +90,8 @@ export interface ApplicationItemDTO {
   unit: string;                      // item.unit
   optional: boolean;
   note?: string;
-  product?: ProductDTO;              // populated item.product
-  category?: { name: string; slug: string; icon?: string; productCount: number }; // populated item.category
+  product?: ProductDTO | any;        // populated item.product
+  category?: { id?: string; name: string; slug: string; icon?: string; productCount?: number }; // populated item.category
 }
 
 export interface ApplicationDTO {
@@ -101,8 +101,14 @@ export interface ApplicationDTO {
   summary?: string;
   description?: string;
   imageUrl?: string;                 // image?.url
+  image?: { url: string; key?: string; alt?: string; width?: number; height?: number };
   showSealantHelper: boolean;
+  sortOrder?: number;
+  isActive?: boolean;
+  itemsCount?: number;
   items: ApplicationItemDTO[];
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface ProjectCardDTO {

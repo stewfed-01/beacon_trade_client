@@ -7,6 +7,7 @@ interface AdminStats {
   totalProducts: number;
   totalBrands: number;
   totalProjects: number;
+  totalApplications?: number;
   totalLeads: number;
   newLeads: number;
   recentLeads: any[];
@@ -114,7 +115,7 @@ export default function DashboardTab({ stats, isLoading, lastUpdated, token, onR
       </div>
 
       {/* Metrics Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-5 mb-8">
         <div
           onClick={() => onNavigateTab("products")}
           className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-secondary transition-all cursor-pointer group"
@@ -154,6 +155,24 @@ export default function DashboardTab({ stats, isLoading, lastUpdated, token, onR
           <span className="text-[11px] text-slate-500 mt-1 block">
             Authorized Distributor &amp; Stockist
           </span>
+        </div>
+
+        <div
+          onClick={() => onNavigateTab("applications")}
+          className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-secondary transition-all cursor-pointer group"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-label-spec uppercase tracking-wider text-slate-500 font-bold block">
+              Solutions &amp; Sets
+            </span>
+            <span className="material-symbols-outlined text-slate-400 group-hover:text-secondary text-[20px] transition-colors">
+              construction
+            </span>
+          </div>
+          <span className="font-headline-xl text-3xl font-bold text-slate-900 mt-2 block">
+            {stats?.totalApplications ?? 0}
+          </span>
+          <span className="text-[11px] text-slate-500 mt-1 block">BOM Packages for Quoting</span>
         </div>
 
         <div

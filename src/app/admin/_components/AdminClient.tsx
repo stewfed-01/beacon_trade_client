@@ -13,13 +13,15 @@ import ProductsTab from "./_tabs/ProductsTab";
 import BrandsTab from "./_tabs/BrandsTab";
 import ProjectsTab from "./_tabs/ProjectsTab";
 import QuotesTab from "./_tabs/QuotesTab";
+import ApplicationsTab from "./_tabs/ApplicationsTab";
 
-type AdminTab = "dashboard" | "leads" | "customers" | "products" | "brands" | "projects" | "quotes";
+type AdminTab = "dashboard" | "leads" | "customers" | "products" | "brands" | "applications" | "projects" | "quotes";
 
 interface AdminStats {
   totalProducts: number;
   totalBrands: number;
   totalProjects: number;
+  totalApplications?: number;
   totalLeads: number;
   newLeads: number;
   recentLeads: any[];
@@ -332,6 +334,7 @@ export default function AdminClient() {
                 { id: "customers", label: "Customers CRM", icon: "group" },
                 { id: "products", label: "Products Catalog", icon: "inventory_2" },
                 { id: "brands", label: "Authorized Brands", icon: "verified" },
+                { id: "applications", label: "Solutions & Apps", icon: "construction" },
                 { id: "projects", label: "Showcase Projects", icon: "apartment" },
                 { id: "quotes", label: "Quote Requests", icon: "request_quote" },
               ].map((tab) => (
@@ -399,6 +402,8 @@ export default function AdminClient() {
           {activeTab === "products" && <ProductsTab token={adminToken} />}
 
           {activeTab === "brands" && <BrandsTab token={adminToken} />}
+
+          {activeTab === "applications" && <ApplicationsTab token={adminToken} />}
 
           {activeTab === "projects" && <ProjectsTab token={adminToken} />}
 

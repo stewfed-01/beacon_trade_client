@@ -6,6 +6,7 @@ import type {
   ProjectCardDTO,
   ProjectDTO,
   SolutionsPageData,
+  ApplicationDTO,
 } from "./types";
 
 const API_BASE =
@@ -248,6 +249,125 @@ export async function fetchSolutionsPageData(): Promise<SolutionsPageData> {
       projects: [],
       categories: [],
     };
+  }
+}
+
+/**
+ * Fetch all applications (public)
+ */
+export async function fetchApplications(options?: {
+  all?: boolean;
+  search?: string;
+}): Promise<ApplicationDTO[]> {
+  try {
+    const params = new URLSearchParams();
+    if (options?.all) params.append("all", "true");
+    if (options?.search) params.append("search", options.search);
+
+    const res = await fetch(`${API_BASE}/api/applications?${params.toString()}`, {
+      next: { revalidate: options?.all ? 0 : PUBLIC_REVALIDATE },
+    });
+    if (!res.ok) throw new Error(`Backend returned HTTP ${res.status}`);
+    const json = await res.json();
+    return json.success && Array.isArray(json.data) ? json.data : [];
+  } catch (error) {
+    console.warn("⚠️ [API] Could not fetch applications:", error);
+    return [];
+  }
+}
+
+/**
+ * Fetch all applications for admin dashboard (bypasses cache)
+ */
+export async function fetchAdminApplicationsApi(
+  token: string,
+  options: { all?: boolean; search?: string } = { all: true }
+): Promise<ApplicationDTO[]> {
+  try {
+    const params = new URLSearchParams();
+    if (options.all !== false) params.append("all", "true");
+    if (options.search) params.append("search", options.search);
+
+    const res = await fetch(`${API_BASE}/api/applications?${params.toString()}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`Backend returned HTTP ${res.status}`);
+    const json = await res.json();
+    return json.success && Array.isArray(json.data) ? json.data : [];
+  } catch (error) {
+    console.warn("⚠️ [API] Could not fetch admin applications:", error);
+    return [];
+  }
+}
+
+/**
+ * Create a new application / solution set (admin)
+ */
+export async function createAdminApplicationApi(
+  token: string,
+  data: Record<string, any>
+): Promise<{ success: boolean; data?: ApplicationDTO; message?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/api/applications`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(data),
+    });
+    const json = await res.json();
+    return { success: res.ok && json.success, data: json.data, message: json.message };
+  } catch (error: any) {
+    return { success: false, message: error.message };
+  }
+}
+
+/**
+ * Update an existing application / solution set (admin)
+ */
+export async function updateAdminApplicationApi(
+  token: string,
+  id: string,
+  data: Record<string, any>
+): Promise<{ success: boolean; data?: ApplicationDTO; message?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/api/applications/${id}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(data),
+    });
+    const json = await res.json();
+    return { success: res.ok && json.success, data: json.data, message: json.message };
+  } catch (error: any) {
+    return { success: false, message: error.message };
+  }
+}
+
+/**
+ * Delete an application / solution set (admin)
+ */
+export async function deleteAdminApplicationApi(
+  token: string,
+  id: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/api/applications/${id}`, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    const json = await res.json();
+    return { success: res.ok && json.success, message: json.message };
+  } catch (error: any) {
+    return { success: false, message: error.message };
   }
 }
 
@@ -544,7 +664,7 @@ export async function updateAdminProductStockApi(
 export async function uploadAssetApi(
   token: string,
   file: File | Blob,
-  category: "certificates" | "brands" | "products" | "datasheets" | "projects" | "general" = "general",
+  category: "certificates" | "brands" | "products" | "datasheets" | "projects" | "applications" | "general" = "general",
   customFilename?: string
 ): Promise<{ success: boolean; asset?: any; mediaAsset?: any; fileAsset?: any; message?: string }> {
   try {
