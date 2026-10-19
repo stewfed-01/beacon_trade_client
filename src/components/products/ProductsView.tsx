@@ -142,7 +142,7 @@ function Hero({ data }: { data: ProductsPageData }) {
                       <div key={p.id} role="option" aria-selected={i === active} onMouseEnter={() => setActive(i)}
                         className={`flex items-center gap-3 border-b border-dashed border-black/10 px-3 py-2.5 last:border-0 sm:px-4 ${i === active ? "bg-secondary/10" : ""}`}>
                         <button onClick={() => go(p)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                          <ProductImage src={p.images[0]?.url} alt="" code="" className="h-12 w-12 shrink-0 rounded-lg" />
+                          <ProductImage src={p.images?.[0]?.url || (p as any).imageUrl} alt="" code="" className="h-12 w-12 shrink-0 rounded-lg" />
                           <span className="min-w-0">
                             <span className="block truncate font-headline-sm text-[18px] font-semibold uppercase leading-5 text-slate-900">{p.name}</span>
                             <span className="flex flex-wrap items-center gap-x-2 text-[12px] text-slate-500">
@@ -153,7 +153,7 @@ function Hero({ data }: { data: ProductsPageData }) {
                         </button>
                         <StockBadge status={p.stock.status} className="hidden sm:inline-flex" />
                         <button
-                          onClick={() => addItem({ productId: p.id, name: p.name, code: p.code, brandName: p.brandName, unit: p.quoteUnit, href: routes.product(p), image: p.images[0]?.url })}
+                          onClick={() => addItem({ productId: p.id, name: p.name, code: p.code, brandName: p.brandName, unit: p.quoteUnit, href: routes.product(p), image: p.images?.[0]?.url || (p as any).imageUrl })}
                           aria-label={`Add ${p.name} to quote`} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-secondary text-slate-900 transition active:scale-90"
                         ><span className="material-symbols-outlined text-[20px]">add</span></button>
                       </div>

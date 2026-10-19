@@ -51,7 +51,7 @@ export default function ProductCard({ product: p, onDatasheet }: Props) {
       className="group relative flex h-full flex-col overflow-hidden rounded-[18px] border border-black/10 bg-white/80 shadow-xl backdrop-blur-xl transition-[border-color,box-shadow] duration-300 hover:border-secondary/50 hover:shadow-[0_14px_40px_rgba(245,158,11,0.2)]"
     >
       <Link href={href} className="relative block" aria-label={`${p.name}, details`}>
-        <ProductImage src={p.images[0]?.url} alt={p.images[0]?.alt ?? p.name} code={p.code} className="aspect-[4/3]" />
+        <ProductImage src={p.images?.[0]?.url || (p as any).imageUrl} alt={p.images?.[0]?.alt ?? p.name} code={p.code} className="aspect-[4/3]" />
         <div className="absolute left-3 top-3"><StockBadge status={p.stock.status} /></div>
         {p.standards[0] && (
           <span className="absolute right-3 top-3 rounded bg-primary px-2 py-1 font-label-spec text-[10px] font-bold uppercase tracking-wider text-white shadow">

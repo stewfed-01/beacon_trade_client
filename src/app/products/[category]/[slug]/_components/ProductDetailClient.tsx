@@ -49,9 +49,9 @@ export default function ProductDetailClient({ product }: Props) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
         {/* Product Media */}
         <div className="lg:col-span-5 bg-white p-8 rounded-3xl border border-black/10 shadow-sm flex flex-col items-center justify-center min-h-[380px]">
-          {product.images[0]?.url ? (
+          {product.images?.[0]?.url || (product as any).imageUrl ? (
             <img
-              src={product.images[0].url}
+              src={product.images?.[0]?.url || (product as any).imageUrl}
               alt={product.name}
               className="max-h-[320px] w-auto object-contain"
             />
@@ -284,9 +284,9 @@ export default function ProductDetailClient({ product }: Props) {
                 className="group block p-4 bg-white rounded-2xl border border-black/10 hover:border-secondary/60 hover:shadow-md transition-all"
               >
                 <div className="h-32 w-full flex items-center justify-center bg-slate-50 rounded-xl overflow-hidden mb-3">
-                  {relProd.images?.[0]?.url ? (
+                  {relProd.images?.[0]?.url || (relProd as any).imageUrl ? (
                     <img
-                      src={relProd.images[0].url}
+                      src={relProd.images?.[0]?.url || (relProd as any).imageUrl}
                       alt={relProd.name}
                       className="max-h-24 w-auto object-contain group-hover:scale-105 transition-transform"
                     />

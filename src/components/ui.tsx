@@ -91,12 +91,22 @@ export function ProductImage({ src, alt, code, icon = "inventory_2", className =
   src?: string; alt: string; code: string; icon?: string; className?: string;
 }) {
   const [failed, setFailed] = useState(false);
-  const show = !!src && !failed;
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  const show = Boolean(src && !failed);
   return (
     <div className={`relative overflow-hidden bg-gradient-to-br from-white via-slate-50 to-slate-200/70 ${className}`}>
       {show ? (
-        <img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)}
-          className="absolute inset-0 h-full w-full object-contain p-3 mix-blend-multiply transition-transform duration-500 group-hover:scale-105" />
+        <img
+          src={src}
+          alt={alt}
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className="absolute inset-0 h-full w-full object-contain p-2.5 transition-transform duration-500 group-hover:scale-105"
+        />
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-primary/30">
           <span className="material-symbols-outlined text-[44px]">{icon}</span>

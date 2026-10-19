@@ -157,7 +157,7 @@ export default function ProductsTab({ token }: Props) {
   async function loadInitialData() {
     setIsLoading(true);
     const [prods, brs, pageData] = await Promise.all([
-      fetchAllProducts(),
+      fetchAllProducts({ noCache: true }),
       fetchBrands(),
       fetchProductsPageData(),
     ]);
@@ -1091,7 +1091,7 @@ export default function ProductsTab({ token }: Props) {
         /* ================= CARDS VIEW ================= */
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4.5">
           {paginatedProducts.map((prod) => {
-            const primaryImage = prod.images?.[0]?.url;
+            const primaryImage = prod.images?.[0]?.url || (prod as any).imageUrl;
             return (
               <div
                 key={prod.id}
@@ -1235,9 +1235,9 @@ export default function ProductsTab({ token }: Props) {
                     <td className="p-4">
                       <div className="flex items-center gap-3">
                         <div className="h-10 w-10 rounded-xl bg-slate-50 border border-slate-200 p-1 flex items-center justify-center shrink-0 overflow-hidden">
-                          {prod.images?.[0]?.url ? (
+                          {prod.images?.[0]?.url || (prod as any).imageUrl ? (
                             <img
-                              src={prod.images[0].url}
+                              src={prod.images?.[0]?.url || (prod as any).imageUrl}
                               alt={prod.name}
                               className="h-full w-full object-contain"
                             />

@@ -96,6 +96,7 @@ export async function fetchAllProducts(params?: {
   category?: string;
   brand?: string;
   search?: string;
+  noCache?: boolean;
 }): Promise<ProductDTO[]> {
   try {
     const query = new URLSearchParams();
@@ -104,9 +105,11 @@ export async function fetchAllProducts(params?: {
     if (params?.search) query.set("search", params.search);
     query.set("limit", "0");
 
-    const res = await fetch(`${API_BASE}/api/products?${query.toString()}`, {
-      next: { revalidate: PUBLIC_REVALIDATE },
-    });
+    const fetchOptions: RequestInit = params?.noCache
+      ? { cache: "no-store" }
+      : { next: { revalidate: PUBLIC_REVALIDATE } };
+
+    const res = await fetch(`${API_BASE}/api/products?${query.toString()}`, fetchOptions);
     if (!res.ok) throw new Error(`Backend returned HTTP ${res.status}`);
     const json = await res.json();
     if (json.success && Array.isArray(json.data)) {

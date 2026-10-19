@@ -38,7 +38,7 @@ export default function ProductCatalog() {
             tags: `${p.name} ${p.code} ${p.brandName} ${p.categoryName} ${(p.searchKeywords || []).join(" ")}`,
             stock: p.stock?.status === "in_stock" ? "MMR Depot Stock" : "Available on Order",
             code: p.code,
-            img: p.images?.[0]?.url || "/logo.png",
+            img: p.images?.[0]?.url || (p as any).imageUrl || "/logo.png",
             badge: p.standards?.[0] || (p.stock?.status === "in_stock" ? "Ready Stock" : "Special Order"),
             brand: p.brandName,
             title: p.name,
@@ -222,7 +222,7 @@ export default function ProductCatalog() {
                       </div>
 
                       <div className="w-full aspect-[4/3] rounded-[14px] overflow-hidden bg-slate-50/50 mb-4 relative">
-                        <img className="w-full h-full object-cover mix-blend-multiply" alt={p.title} src={p.img} />
+                        <img className="w-full h-full object-contain p-2" alt={p.title} src={p.img} />
                         <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-slate-50/80 backdrop-blur-md text-[10px] uppercase font-label-spec tracking-wider text-secondary">
                           {p.badge}
                         </span>

@@ -20,6 +20,7 @@ export interface ProductDTO {
   colours: { name: string; hex?: string }[]; // colours
   standards: string[];              // standards
   images: { url: string; alt?: string }[];   // images
+  imageUrl?: string;                // primary image URL fallback
   datasheetUrl?: string;            // datasheet?.url
   datasheetRequiresPhone: boolean;  // datasheetRequiresPhone
   pricing: { mode: "quote_only" | "public"; amount?: number; unit?: string; gstPercent?: number };
