@@ -10,8 +10,7 @@ import {
   uploadAssetApi,
   fetchProductsPageData,
 } from "@/lib/api";
-import { routes } from "@/lib/site";
-import type { ApplicationDTO, ApplicationItemDTO, ProductDTO } from "@/lib/types";
+import type { ApplicationDTO, ProductDTO } from "@/lib/types";
 
 interface Props {
   token: string;
@@ -38,17 +37,22 @@ const ICONS: Record<string, string> = {
 
 interface ItemDraft {
   id?: string;
-  label: string;
+  label?: string;
   productId: string;
+  categoryId?: string;
   quantity: number;
   unit: string;
   optional: boolean;
   note: string;
+  searchQuery?: string;
+  isSearchingProduct?: boolean;
+  product?: any;
 }
 
 export default function ApplicationsTab({ token }: Props) {
   const [applications, setApplications] = useState<ApplicationDTO[]>([]);
   const [availableProducts, setAvailableProducts] = useState<ProductDTO[]>([]);
+  const [availableCategories, setAvailableCategories] = useState<{ id?: string; name: string; slug: string }[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
 
@@ -108,15 +112,23 @@ export default function ApplicationsTab({ token }: Props) {
 
   async function loadData() {
     setIsLoading(true);
+    setActionError(null);
     try {
-      const [apps, prodData] = await Promise.all([
+      const [appsRes, prodData] = await Promise.all([
         fetchAdminApplicationsApi(token, { all: true }),
         fetchProductsPageData(),
       ]);
-      setApplications(apps);
+
+      if (appsRes.success) {
+        setApplications(appsRes.data);
+      } else {
+        setActionError(appsRes.message || "Failed to load applications from database.");
+      }
+
       setAvailableProducts(prodData.searchIndex || prodData.popular || []);
+      setAvailableCategories(prodData.categories || []);
     } catch (err: any) {
-      setActionError(err.message || "Failed to load applications");
+      setActionError(err.message || "Failed to connect to backend server.");
     } finally {
       setIsLoading(false);
     }
@@ -237,10 +249,12 @@ export default function ApplicationsTab({ token }: Props) {
       {
         label: "",
         productId: "",
+        categoryId: "",
         quantity: 1,
         unit: "pcs",
         optional: false,
         note: "",
+        searchQuery: "",
       },
     ]);
     setActionError(null);
@@ -266,12 +280,15 @@ export default function ApplicationsTab({ token }: Props) {
     // Map items
     const mappedItems: ItemDraft[] = (app.items || []).map((it) => ({
       id: it.id,
-      label: it.label || "",
+      label: it.label || (typeof it.product === "object" ? it.product?.name : ""),
       productId: it.product?.id || (typeof it.product === "string" ? it.product : ""),
+      categoryId: it.category?.id || (typeof it.category === "string" ? it.category : ""),
       quantity: it.quantity || 1,
       unit: it.unit || "pcs",
       optional: !!it.optional,
       note: it.note || "",
+      searchQuery: "",
+      product: typeof it.product === "object" ? it.product : undefined,
     }));
     setEditItems(mappedItems.length > 0 ? mappedItems : []);
     setActionError(null);
@@ -306,15 +323,21 @@ export default function ApplicationsTab({ token }: Props) {
       }
 
       const sanitizedItems = addItems
-        .filter((it) => it.label.trim() || it.productId)
-        .map((it) => ({
-          label: it.label.trim() || "Material Item",
-          product: it.productId || undefined,
-          quantity: Number(it.quantity) || 1,
-          unit: it.unit || "pcs",
-          optional: !!it.optional,
-          note: it.note.trim() || undefined,
-        }));
+        .filter((it) => it.productId || it.categoryId || it.label?.trim())
+        .map((it) => {
+          const linkedProd = availableProducts.find((p) => p.id === it.productId) || it.product;
+          const linkedCat = availableCategories.find((c) => (c.id || c.slug) === it.categoryId);
+          const itemLabel = it.label?.trim() || linkedProd?.name || linkedCat?.name || "Material Item";
+          return {
+            label: itemLabel,
+            product: it.productId || undefined,
+            category: it.categoryId || undefined,
+            quantity: Number(it.quantity) || 1,
+            unit: it.unit || "pcs",
+            optional: !!it.optional,
+            note: it.note?.trim() || undefined,
+          };
+        });
 
       const payload = {
         name: addFormData.name.trim(),
@@ -383,16 +406,22 @@ export default function ApplicationsTab({ token }: Props) {
       }
 
       const sanitizedItems = editItems
-        .filter((it) => it.label.trim() || it.productId)
-        .map((it) => ({
-          id: it.id,
-          label: it.label.trim() || "Material Item",
-          product: it.productId || undefined,
-          quantity: Number(it.quantity) || 1,
-          unit: it.unit || "pcs",
-          optional: !!it.optional,
-          note: it.note.trim() || undefined,
-        }));
+        .filter((it) => it.productId || it.categoryId || it.label?.trim())
+        .map((it) => {
+          const linkedProd = availableProducts.find((p) => p.id === it.productId) || it.product;
+          const linkedCat = availableCategories.find((c) => (c.id || c.slug) === it.categoryId);
+          const itemLabel = it.label?.trim() || linkedProd?.name || linkedCat?.name || "Material Item";
+          return {
+            id: it.id,
+            label: itemLabel,
+            product: it.productId || undefined,
+            category: it.categoryId || undefined,
+            quantity: Number(it.quantity) || 1,
+            unit: it.unit || "pcs",
+            optional: !!it.optional,
+            note: it.note?.trim() || undefined,
+          };
+        });
 
       const payload = {
         name: editFormData.name.trim(),
@@ -452,10 +481,12 @@ export default function ApplicationsTab({ token }: Props) {
     const newItem: ItemDraft = {
       label: "",
       productId: "",
+      categoryId: "",
       quantity: 1,
       unit: "pcs",
       optional: false,
       note: "",
+      searchQuery: "",
     };
     if (isEdit) {
       setEditItems((prev) => [...prev, newItem]);
@@ -507,6 +538,322 @@ export default function ApplicationsTab({ token }: Props) {
     targetSetter(next);
   };
 
+  // Select a product from suggestions
+  const handleSelectProduct = (index: number, product: ProductDTO, isEdit: boolean) => {
+    const targetSetter = isEdit ? setEditItems : setAddItems;
+    targetSetter((prev) => {
+      const next = [...prev];
+      const current = next[index];
+
+      // Auto-suggest default unit based on product code / category
+      let autoUnit = current.unit || "pcs";
+      const codeUpper = (product.code || "").toUpperCase();
+      if (codeUpper.includes("VHB") || codeUpper.includes("TAPE")) {
+        autoUnit = "roll";
+      } else if (codeUpper.includes("995") || codeUpper.includes("789") || codeUpper.includes("SEAL")) {
+        autoUnit = "cartridge";
+      }
+
+      next[index] = {
+        ...current,
+        productId: product.id,
+        product: product,
+        categoryId: "", // reset category if product selected
+        label: product.name,
+        unit: autoUnit,
+        searchQuery: "",
+        isSearchingProduct: false,
+      };
+      return next;
+    });
+  };
+
+  // Render BOM Item Editor Row (Reusable for Add & Edit)
+  const renderItemEditor = (item: ItemDraft, idx: number, isEdit: boolean) => {
+    const selectedProd =
+      availableProducts.find((p) => p.id === item.productId) ||
+      (item.product && typeof item.product === "object" ? item.product : undefined);
+    const selectedCat = availableCategories.find((c) => (c.id || c.slug) === item.categoryId);
+
+    const query = (item.searchQuery || "").trim().toLowerCase();
+    const filteredProdSuggestions = query
+      ? availableProducts
+          .filter(
+            (p) =>
+              p.name.toLowerCase().includes(query) ||
+              p.code.toLowerCase().includes(query) ||
+              (p.brandName && p.brandName.toLowerCase().includes(query))
+          )
+          .slice(0, 8)
+      : [];
+
+    return (
+      <div
+        key={idx}
+        className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3 relative hover:border-slate-300 transition-colors"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="h-6 w-6 rounded-full bg-slate-900 text-white font-mono text-[11px] font-bold flex items-center justify-center shrink-0">
+              {idx + 1}
+            </span>
+            <span className="font-mono text-xs font-bold text-slate-700">
+              Material #{idx + 1}
+            </span>
+            {selectedProd && (
+              <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-md flex items-center gap-1">
+                <span className="material-symbols-outlined text-[12px]">check_circle</span>
+                Linked to {selectedProd.code || selectedProd.name}
+              </span>
+            )}
+            {!selectedProd && selectedCat && (
+              <span className="text-[10px] font-mono font-bold text-indigo-700 bg-indigo-100 border border-indigo-200 px-2 py-0.5 rounded-md flex items-center gap-1">
+                <span className="material-symbols-outlined text-[12px]">category</span>
+                Category: {selectedCat.name}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => moveItemRow(idx, "up", isEdit)}
+              disabled={idx === 0}
+              className="h-6 w-6 rounded text-slate-400 hover:text-slate-800 disabled:opacity-20 flex items-center justify-center cursor-pointer"
+              title="Move up"
+            >
+              <span className="material-symbols-outlined text-[16px]">arrow_upward</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => moveItemRow(idx, "down", isEdit)}
+              disabled={idx === (isEdit ? editItems.length : addItems.length) - 1}
+              className="h-6 w-6 rounded text-slate-400 hover:text-slate-800 disabled:opacity-20 flex items-center justify-center cursor-pointer"
+              title="Move down"
+            >
+              <span className="material-symbols-outlined text-[16px]">arrow_downward</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => removeItemRow(idx, isEdit)}
+              className="h-6 w-6 rounded text-rose-500 hover:bg-rose-100 flex items-center justify-center ml-1 cursor-pointer"
+              title="Remove item"
+            >
+              <span className="material-symbols-outlined text-[16px]">delete</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          {/* Linked Catalog Product Search Bar (Primary) */}
+          <div className="sm:col-span-8">
+            <label className="block text-[10px] font-mono uppercase font-bold text-slate-600 mb-1">
+              Select Product <span className="text-secondary font-bold">(Search by name, code, or brand)</span>
+            </label>
+
+            {selectedProd ? (
+              <div className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-secondary/50 shadow-xs">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="h-10 w-10 rounded-lg bg-slate-100 overflow-hidden shrink-0 border border-slate-200 flex items-center justify-center">
+                    {selectedProd.images?.[0]?.url || selectedProd.imageUrl ? (
+                      <img
+                        src={selectedProd.images?.[0]?.url || selectedProd.imageUrl}
+                        alt=""
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="material-symbols-outlined text-slate-400 text-[20px]">
+                        inventory_2
+                      </span>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold text-slate-900 block truncate">
+                      {selectedProd.name}
+                    </span>
+                    <span className="text-[11px] font-mono text-secondary font-semibold">
+                      {selectedProd.code} {selectedProd.brandName ? `• ${selectedProd.brandName}` : ""}
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateItemRow(idx, "productId", "", isEdit);
+                    updateItemRow(idx, "product", undefined, isEdit);
+                    updateItemRow(idx, "searchQuery", "", isEdit);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-xs font-semibold text-slate-600 cursor-pointer transition-colors shrink-0 ml-2"
+                >
+                  Change Product
+                </button>
+              </div>
+            ) : (
+              <div className="relative">
+                <div className="relative">
+                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">
+                    search
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="Search catalog (e.g. 995, 4991, Soudal, Enox, Dow)..."
+                    value={item.searchQuery || ""}
+                    onChange={(e) => {
+                      updateItemRow(idx, "searchQuery", e.target.value, isEdit);
+                      updateItemRow(idx, "isSearchingProduct", true, isEdit);
+                    }}
+                    onFocus={() => updateItemRow(idx, "isSearchingProduct", true, isEdit)}
+                    className="w-full pl-9 pr-8 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-secondary/50 font-medium"
+                  />
+                  {item.searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updateItemRow(idx, "searchQuery", "", isEdit);
+                        updateItemRow(idx, "isSearchingProduct", false, isEdit);
+                      }}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">close</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Dropdown Suggestions */}
+                {item.isSearchingProduct && filteredProdSuggestions.length > 0 && (
+                  <div className="absolute z-30 left-0 right-0 mt-1 bg-white rounded-2xl shadow-xl border border-slate-200 max-h-56 overflow-y-auto divide-y divide-slate-100 p-1">
+                    {filteredProdSuggestions.map((prod) => (
+                      <div
+                        key={prod.id}
+                        onClick={() => handleSelectProduct(idx, prod, isEdit)}
+                        className="p-2 hover:bg-slate-50 rounded-xl cursor-pointer flex items-center justify-between gap-2 transition-colors"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="h-8 w-8 rounded bg-slate-100 overflow-hidden shrink-0 border border-slate-200 flex items-center justify-center">
+                            {prod.images?.[0]?.url || prod.imageUrl ? (
+                              <img
+                                src={prod.images?.[0]?.url || prod.imageUrl}
+                                alt=""
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <span className="material-symbols-outlined text-slate-400 text-[16px]">
+                                inventory_2
+                              </span>
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <span className="text-xs font-semibold text-slate-900 block truncate">
+                              {prod.name}
+                            </span>
+                            <span className="text-[10px] font-mono text-slate-500">
+                              {prod.code} {prod.brandName ? `• ${prod.brandName}` : ""}
+                            </span>
+                          </div>
+                        </div>
+
+                        <span className="text-[10px] font-mono font-bold bg-secondary/20 text-slate-900 px-2.5 py-1 rounded-lg shrink-0">
+                          Select
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Or Category Fallback (Optional) */}
+          <div className="sm:col-span-4">
+            <label className="block text-[10px] font-mono uppercase font-bold text-slate-500 mb-1">
+              Or Whole Category <span className="text-slate-400">(Fallback)</span>
+            </label>
+            <select
+              value={item.categoryId || ""}
+              onChange={(e) => {
+                const catId = e.target.value;
+                const catObj = availableCategories.find((c) => (c.id || c.slug) === catId);
+                updateItemRow(idx, "categoryId", catId, isEdit);
+                if (catId) {
+                  updateItemRow(idx, "productId", "", isEdit);
+                  updateItemRow(idx, "product", undefined, isEdit);
+                  updateItemRow(idx, "label", catObj?.name || "", isEdit);
+                }
+              }}
+              className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-secondary/50 font-medium"
+            >
+              <option value="">-- No Category Fallback --</option>
+              {availableCategories.map((c) => (
+                <option key={c.id || c.slug} value={c.id || c.slug}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Quantity */}
+          <div className="sm:col-span-3">
+            <label className="block text-[10px] font-mono uppercase font-bold text-slate-500 mb-1">
+              Quantity
+            </label>
+            <input
+              type="number"
+              min={1}
+              value={item.quantity}
+              onChange={(e) =>
+                updateItemRow(idx, "quantity", Number(e.target.value) || 1, isEdit)
+              }
+              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono text-center font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-secondary/50"
+            />
+          </div>
+
+          {/* Unit */}
+          <div className="sm:col-span-4">
+            <label className="block text-[10px] font-mono uppercase font-bold text-slate-500 mb-1">
+              Packaging Unit
+            </label>
+            <select
+              value={item.unit}
+              onChange={(e) => updateItemRow(idx, "unit", e.target.value, isEdit)}
+              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-secondary/50 font-medium"
+            >
+              {UNIT_OPTIONS.map((u) => (
+                <option key={u.value} value={u.value}>
+                  {u.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Optional Toggle */}
+          <div className="sm:col-span-5 flex items-center pt-5">
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={item.optional}
+                onChange={(e) => updateItemRow(idx, "optional", e.target.checked, isEdit)}
+                className="h-4 w-4 rounded text-secondary focus:ring-secondary accent-secondary"
+              />
+              <span>Optional Add-on</span>
+            </label>
+          </div>
+
+          {/* Note / Specification */}
+          <div className="sm:col-span-12">
+            <input
+              type="text"
+              placeholder="Specification note (e.g. Meets ASTM C1184 structural specification for commercial curtain walls)"
+              value={item.note}
+              onChange={(e) => updateItemRow(idx, "note", e.target.value, isEdit)}
+              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-600 focus:outline-none focus:ring-2 focus:ring-secondary/50"
+            />
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div>
       {/* Top Banner & Header */}
@@ -527,6 +874,20 @@ export default function ApplicationsTab({ token }: Props) {
         </div>
 
         <div className="flex items-center gap-3">
+          {/* Refresh Data button */}
+          <button
+            type="button"
+            onClick={loadData}
+            disabled={isLoading}
+            className="p-2 rounded-xl bg-white border border-slate-200 hover:border-slate-400 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+            title="Reload applications from database"
+          >
+            <span className={`material-symbols-outlined text-[18px] ${isLoading ? "animate-spin text-secondary" : ""}`}>
+              refresh
+            </span>
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
+
           {/* View Mode Toggle */}
           <div className="flex items-center bg-slate-200/80 p-0.5 rounded-xl border border-slate-300">
             <button
@@ -658,37 +1019,68 @@ export default function ApplicationsTab({ token }: Props) {
         </div>
       )}
 
-      {/* Empty State */}
+      {/* Empty State / Connection Error State */}
       {!isLoading && filteredApplications.length === 0 && (
-        <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center max-w-md mx-auto my-12 shadow-sm">
-          <div className="h-16 w-16 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-4">
-            <span className="material-symbols-outlined text-[32px]">domain_disabled</span>
-          </div>
-          <h3 className="font-headline-sm text-lg font-bold uppercase text-slate-900 mb-1">
-            No Solutions Found
-          </h3>
-          <p className="text-xs text-slate-500 mb-6">
-            {search || statusFilter !== "all"
-              ? "No applications matched your filter criteria."
-              : "No solutions exist yet in the database. Create the first one now!"}
-          </p>
-          {search || statusFilter !== "all" ? (
-            <button
-              onClick={() => {
-                setSearch("");
-                setStatusFilter("all");
-              }}
-              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-semibold"
-            >
-              Clear Filters
-            </button>
+        <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center max-w-lg mx-auto my-12 shadow-sm">
+          {actionError ? (
+            <div>
+              <div className="h-16 w-16 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-4 border border-amber-200">
+                <span className="material-symbols-outlined text-[32px]">cloud_off</span>
+              </div>
+              <h3 className="font-headline-sm text-lg font-bold uppercase text-slate-900 mb-1">
+                Unable to Load Solutions
+              </h3>
+              <p className="text-xs text-slate-600 mb-3">
+                The database could not be reached. If you recently reconnected or your internet IP changed, please verify that your IP is whitelisted in MongoDB Atlas Network Access.
+              </p>
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-left font-mono text-[11px] text-slate-700 mb-5 break-words">
+                <span className="font-bold text-rose-600">Error: </span>
+                {actionError}
+              </div>
+              <button
+                type="button"
+                onClick={loadData}
+                className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold uppercase tracking-wider cursor-pointer inline-flex items-center gap-2 shadow-md"
+              >
+                <span className="material-symbols-outlined text-[16px] text-secondary">refresh</span>
+                Retry Connection
+              </button>
+            </div>
           ) : (
-            <button
-              onClick={handleOpenAddModal}
-              className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold uppercase tracking-wider"
-            >
-              Add First Solution
-            </button>
+            <div>
+              <div className="h-16 w-16 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-4">
+                <span className="material-symbols-outlined text-[32px]">domain_disabled</span>
+              </div>
+              <h3 className="font-headline-sm text-lg font-bold uppercase text-slate-900 mb-1">
+                No Solutions Found
+              </h3>
+              <p className="text-xs text-slate-500 mb-6">
+                {search || statusFilter !== "all"
+                  ? "No applications matched your filter criteria."
+                  : "No solutions exist yet in the database. Create the first one now!"}
+              </p>
+              {search || statusFilter !== "all" ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setStatusFilter("all");
+                  }}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-semibold cursor-pointer"
+                >
+                  Clear Filters
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleOpenAddModal}
+                  className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold uppercase tracking-wider cursor-pointer inline-flex items-center gap-2"
+                >
+                  <span className="material-symbols-outlined text-[16px] text-secondary">add_circle</span>
+                  Add First Solution
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -1255,151 +1647,14 @@ export default function ApplicationsTab({ token }: Props) {
                     <button
                       type="button"
                       onClick={() => addItemRow(false)}
-                      className="px-4 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                      className="px-4 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
                     >
                       + Add First Item
                     </button>
                   </div>
                 ) : (
-                  <div className="space-y-3">
-                    {addItems.map((item, idx) => (
-                      <div
-                        key={idx}
-                        className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3 relative"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="h-6 w-6 rounded-full bg-slate-900 text-white font-mono text-[11px] font-bold flex items-center justify-center shrink-0">
-                            {idx + 1}
-                          </span>
-
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => moveItemRow(idx, "up", false)}
-                              disabled={idx === 0}
-                              className="h-6 w-6 rounded text-slate-400 hover:text-slate-800 disabled:opacity-20 flex items-center justify-center"
-                              title="Move up"
-                            >
-                              <span className="material-symbols-outlined text-[16px]">arrow_upward</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => moveItemRow(idx, "down", false)}
-                              disabled={idx === addItems.length - 1}
-                              className="h-6 w-6 rounded text-slate-400 hover:text-slate-800 disabled:opacity-20 flex items-center justify-center"
-                              title="Move down"
-                            >
-                              <span className="material-symbols-outlined text-[16px]">arrow_downward</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => removeItemRow(idx, false)}
-                              className="h-6 w-6 rounded text-rose-500 hover:bg-rose-100 flex items-center justify-center ml-1"
-                              title="Remove item"
-                            >
-                              <span className="material-symbols-outlined text-[16px]">delete</span>
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                          {/* Item Label */}
-                          <div className="sm:col-span-5">
-                            <label className="block text-[10px] font-mono uppercase font-bold text-slate-500 mb-0.5">
-                              Item Label / Purpose <span className="text-rose-500">*</span>
-                            </label>
-                            <input
-                              type="text"
-                              required
-                              placeholder="e.g. Structural Silicone Sealant (Dow Corning 995)"
-                              value={item.label}
-                              onChange={(e) => updateItemRow(idx, "label", e.target.value, false)}
-                              className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-secondary"
-                            />
-                          </div>
-
-                          {/* Product Picker */}
-                          <div className="sm:col-span-4">
-                            <label className="block text-[10px] font-mono uppercase font-bold text-slate-500 mb-0.5">
-                              Linked Catalog Product
-                            </label>
-                            <select
-                              value={item.productId}
-                              onChange={(e) => updateItemRow(idx, "productId", e.target.value, false)}
-                              className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-secondary"
-                            >
-                              <option value="">-- No Specific Product --</option>
-                              {availableProducts.map((p) => (
-                                <option key={p.id} value={p.id}>
-                                  {p.brandName ? `[${p.brandName}] ` : ""}
-                                  {p.name} ({p.code})
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-
-                          {/* Quantity */}
-                          <div className="sm:col-span-1">
-                            <label className="block text-[10px] font-mono uppercase font-bold text-slate-500 mb-0.5">
-                              Qty
-                            </label>
-                            <input
-                              type="number"
-                              min={1}
-                              value={item.quantity}
-                              onChange={(e) =>
-                                updateItemRow(idx, "quantity", Number(e.target.value) || 1, false)
-                              }
-                              className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono text-center font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-secondary"
-                            />
-                          </div>
-
-                          {/* Unit */}
-                          <div className="sm:col-span-2">
-                            <label className="block text-[10px] font-mono uppercase font-bold text-slate-500 mb-0.5">
-                              Unit
-                            </label>
-                            <select
-                              value={item.unit}
-                              onChange={(e) => updateItemRow(idx, "unit", e.target.value, false)}
-                              className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-secondary"
-                            >
-                              {UNIT_OPTIONS.map((u) => (
-                                <option key={u.value} value={u.value}>
-                                  {u.label}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-
-                          {/* Note / Guidance */}
-                          <div className="sm:col-span-10">
-                            <input
-                              type="text"
-                              placeholder="Note/Specification (e.g. Meets ASTM C1184 structural specification)"
-                              value={item.note}
-                              onChange={(e) => updateItemRow(idx, "note", e.target.value, false)}
-                              className="w-full px-3 py-1 bg-white border border-slate-200 rounded-lg text-xs text-slate-600 focus:outline-none focus:ring-1 focus:ring-secondary"
-                            />
-                          </div>
-
-                          {/* Optional toggle */}
-                          <div className="sm:col-span-2 flex items-center">
-                            <label className="flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-slate-600">
-                              <input
-                                type="checkbox"
-                                checked={item.optional}
-                                onChange={(e) =>
-                                  updateItemRow(idx, "optional", e.target.checked, false)
-                                }
-                                className="h-3.5 w-3.5 rounded text-secondary focus:ring-secondary accent-secondary"
-                              />
-                              <span>Optional</span>
-                            </label>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                  <div className="space-y-4">
+                    {addItems.map((item, idx) => renderItemEditor(item, idx, false))}
                   </div>
                 )}
               </div>
@@ -1722,151 +1977,14 @@ export default function ApplicationsTab({ token }: Props) {
                     <button
                       type="button"
                       onClick={() => addItemRow(true)}
-                      className="px-4 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                      className="px-4 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
                     >
                       + Add First Item
                     </button>
                   </div>
                 ) : (
-                  <div className="space-y-3">
-                    {editItems.map((item, idx) => (
-                      <div
-                        key={idx}
-                        className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3 relative"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="h-6 w-6 rounded-full bg-slate-900 text-white font-mono text-[11px] font-bold flex items-center justify-center shrink-0">
-                            {idx + 1}
-                          </span>
-
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => moveItemRow(idx, "up", true)}
-                              disabled={idx === 0}
-                              className="h-6 w-6 rounded text-slate-400 hover:text-slate-800 disabled:opacity-20 flex items-center justify-center"
-                              title="Move up"
-                            >
-                              <span className="material-symbols-outlined text-[16px]">arrow_upward</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => moveItemRow(idx, "down", true)}
-                              disabled={idx === editItems.length - 1}
-                              className="h-6 w-6 rounded text-slate-400 hover:text-slate-800 disabled:opacity-20 flex items-center justify-center"
-                              title="Move down"
-                            >
-                              <span className="material-symbols-outlined text-[16px]">arrow_downward</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => removeItemRow(idx, true)}
-                              className="h-6 w-6 rounded text-rose-500 hover:bg-rose-100 flex items-center justify-center ml-1"
-                              title="Remove item"
-                            >
-                              <span className="material-symbols-outlined text-[16px]">delete</span>
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                          {/* Item Label */}
-                          <div className="sm:col-span-5">
-                            <label className="block text-[10px] font-mono uppercase font-bold text-slate-500 mb-0.5">
-                              Item Label / Purpose <span className="text-rose-500">*</span>
-                            </label>
-                            <input
-                              type="text"
-                              required
-                              placeholder="e.g. Structural Silicone Sealant (Dow Corning 995)"
-                              value={item.label}
-                              onChange={(e) => updateItemRow(idx, "label", e.target.value, true)}
-                              className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-secondary"
-                            />
-                          </div>
-
-                          {/* Product Picker */}
-                          <div className="sm:col-span-4">
-                            <label className="block text-[10px] font-mono uppercase font-bold text-slate-500 mb-0.5">
-                              Linked Catalog Product
-                            </label>
-                            <select
-                              value={item.productId}
-                              onChange={(e) => updateItemRow(idx, "productId", e.target.value, true)}
-                              className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-secondary"
-                            >
-                              <option value="">-- No Specific Product --</option>
-                              {availableProducts.map((p) => (
-                                <option key={p.id} value={p.id}>
-                                  {p.brandName ? `[${p.brandName}] ` : ""}
-                                  {p.name} ({p.code})
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-
-                          {/* Quantity */}
-                          <div className="sm:col-span-1">
-                            <label className="block text-[10px] font-mono uppercase font-bold text-slate-500 mb-0.5">
-                              Qty
-                            </label>
-                            <input
-                              type="number"
-                              min={1}
-                              value={item.quantity}
-                              onChange={(e) =>
-                                updateItemRow(idx, "quantity", Number(e.target.value) || 1, true)
-                              }
-                              className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono text-center font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-secondary"
-                            />
-                          </div>
-
-                          {/* Unit */}
-                          <div className="sm:col-span-2">
-                            <label className="block text-[10px] font-mono uppercase font-bold text-slate-500 mb-0.5">
-                              Unit
-                            </label>
-                            <select
-                              value={item.unit}
-                              onChange={(e) => updateItemRow(idx, "unit", e.target.value, true)}
-                              className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-secondary"
-                            >
-                              {UNIT_OPTIONS.map((u) => (
-                                <option key={u.value} value={u.value}>
-                                  {u.label}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-
-                          {/* Note / Guidance */}
-                          <div className="sm:col-span-10">
-                            <input
-                              type="text"
-                              placeholder="Note/Specification (e.g. Meets ASTM C1184 structural specification)"
-                              value={item.note}
-                              onChange={(e) => updateItemRow(idx, "note", e.target.value, true)}
-                              className="w-full px-3 py-1 bg-white border border-slate-200 rounded-lg text-xs text-slate-600 focus:outline-none focus:ring-1 focus:ring-secondary"
-                            />
-                          </div>
-
-                          {/* Optional toggle */}
-                          <div className="sm:col-span-2 flex items-center">
-                            <label className="flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-slate-600">
-                              <input
-                                type="checkbox"
-                                checked={item.optional}
-                                onChange={(e) =>
-                                  updateItemRow(idx, "optional", e.target.checked, true)
-                                }
-                                className="h-3.5 w-3.5 rounded text-secondary focus:ring-secondary accent-secondary"
-                              />
-                              <span>Optional</span>
-                            </label>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                  <div className="space-y-4">
+                    {editItems.map((item, idx) => renderItemEditor(item, idx, true))}
                   </div>
                 )}
               </div>

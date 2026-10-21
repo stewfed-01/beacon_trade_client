@@ -282,7 +282,7 @@ export async function fetchApplications(options?: {
 export async function fetchAdminApplicationsApi(
   token: string,
   options: { all?: boolean; search?: string } = { all: true }
-): Promise<ApplicationDTO[]> {
+): Promise<{ success: boolean; data: ApplicationDTO[]; message?: string }> {
   try {
     const params = new URLSearchParams();
     if (options.all !== false) params.append("all", "true");
@@ -294,12 +294,19 @@ export async function fetchAdminApplicationsApi(
       },
       cache: "no-store",
     });
-    if (!res.ok) throw new Error(`Backend returned HTTP ${res.status}`);
     const json = await res.json();
-    return json.success && Array.isArray(json.data) ? json.data : [];
-  } catch (error) {
+    return {
+      success: res.ok && json.success,
+      data: Array.isArray(json.data) ? json.data : [],
+      message: json.message,
+    };
+  } catch (error: any) {
     console.warn("⚠️ [API] Could not fetch admin applications:", error);
-    return [];
+    return {
+      success: false,
+      data: [],
+      message: error.message || "Failed to reach backend server.",
+    };
   }
 }
 
@@ -1341,6 +1348,21 @@ export async function deleteAdminCustomerApi(
     return { success: res.ok && json.success, message: json.message };
   } catch (error: any) {
     return { success: false, message: error.message };
+  }
+}
+
+/**
+ * Triggers on-demand Next.js ISR cache revalidation for specified paths.
+ */
+export async function triggerRevalidation(paths: string[] = []): Promise<void> {
+  try {
+    await fetch("/api/revalidate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paths }),
+    });
+  } catch (error) {
+    console.warn("⚠️ [Revalidation] Could not trigger on-demand cache revalidation:", error);
   }
 }
 

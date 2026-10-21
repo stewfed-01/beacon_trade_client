@@ -5,6 +5,7 @@ import "./globals.css";
 
 import { QuoteProvider } from "@/components/QuoteContext";
 import { CompanyProvider } from "@/components/CompanyContext";
+import GlobalBackground from "@/components/GlobalBackground";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -43,13 +44,13 @@ export default function RootLayout({
         <link rel="icon" href="/Beacon_Logo.png" type="image/png" />
         <link rel="apple-touch-icon" href="/Beacon_Logo.png" />
         <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
-        <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
       </head>
       <body
         className={`${inter.variable} ${barlowCondensed.variable} bg-slate-50 font-body-md text-slate-900 antialiased selection:bg-secondary selection:text-on-secondary`}
       >
         <Suspense fallback={null}>
           <CompanyProvider>
+            <GlobalBackground />
             <QuoteProvider>
               {children}
             </QuoteProvider>

@@ -12,6 +12,7 @@ import {
   deleteAdminProductApi,
   uploadAssetApi,
   deleteAssetApi,
+  triggerRevalidation,
 } from "@/lib/api";
 import { routes } from "@/lib/site";
 import type { ProductDTO, StockStatus, BrandDTO, CategoryDTO } from "@/lib/types";
@@ -20,6 +21,20 @@ interface Props {
   token: string;
 }
 
+export const TRADE_UNITS = [
+  { value: "cartridge", label: "Cartridge (Standard Cartridge)" },
+  { value: "sausage", label: "Sausage / Foil (600ml / 400ml)" },
+  { value: "roll", label: "Roll (Tape / Membrane / Foam)" },
+  { value: "box", label: "Box (Multi-pack / Screws)" },
+  { value: "carton", label: "Carton" },
+  { value: "tube", label: "Tube" },
+  { value: "pcs", label: "Pieces (Pcs / Unit)" },
+  { value: "set", label: "Set" },
+  { value: "sheet", label: "Sheet" },
+  { value: "kg", label: "Kilogram (Kg)" },
+  { value: "metre", label: "Metre (m)" },
+  { value: "bag", label: "Bag" },
+] as const;
 
 export default function ProductsTab({ token }: Props) {
   const [products, setProducts] = useState<ProductDTO[]>([]);
@@ -82,8 +97,9 @@ export default function ProductsTab({ token }: Props) {
     brand: "",
     category: "",
     grade: "",
-    packSize: "300ml Cartridge",
-    quoteUnit: "pcs",
+    sizes: "300ml Cartridge",
+    colours: "",
+    quoteUnit: "cartridge",
     shortDescription: "",
     description: "",
     mainUse: "",
@@ -109,8 +125,7 @@ export default function ProductsTab({ token }: Props) {
     brand: "",
     category: "",
     grade: "",
-    packSize: "300ml Cartridge",
-    quoteUnit: "pcs",
+    quoteUnit: "cartridge",
     pricingMode: "quote_only" as "quote_only" | "public",
     priceAmount: "",
     mrp: "",
@@ -220,8 +235,9 @@ export default function ProductsTab({ token }: Props) {
       brand: brands[0]?.id || "",
       category: categories[0]?.id || "",
       grade: "",
-      packSize: "300ml Cartridge",
-      quoteUnit: "pcs",
+      sizes: "300ml Cartridge",
+      colours: "",
+      quoteUnit: "cartridge",
       shortDescription: "",
       description: "",
       mainUse: "",
@@ -313,13 +329,29 @@ export default function ProductsTab({ token }: Props) {
             .filter(Boolean)
         : [];
 
+      const sizesArray = addFormData.sizes
+        ? addFormData.sizes
+            .split(",")
+            .map((s) => ({ label: s.trim(), available: true }))
+            .filter((s) => s.label)
+        : [];
+
+      const coloursArray = addFormData.colours
+        ? addFormData.colours
+            .split(",")
+            .map((c) => ({ name: c.trim() }))
+            .filter((c) => c.name)
+        : [];
+
       const payload: Record<string, any> = {
         name: addFormData.name.trim(),
         code: addFormData.code.trim().toUpperCase(),
         brand: addFormData.brand,
         category: addFormData.category,
         grade: addFormData.grade.trim() || undefined,
-        packSize: addFormData.packSize.trim() || undefined,
+        packSize: sizesArray[0]?.label || undefined,
+        sizes: sizesArray,
+        colours: coloursArray,
         quoteUnit: addFormData.quoteUnit.trim() || "pcs",
         shortDescription: addFormData.shortDescription.trim() || undefined,
         description: addFormData.description.trim() || undefined,
@@ -347,6 +379,13 @@ export default function ProductsTab({ token }: Props) {
         setSuccessMessage(`Product "${res.data.name}" created successfully!`);
         setIsAddModalOpen(false);
         resetAddForm();
+        triggerRevalidation([
+          "/products",
+          "/beacon-trade",
+          "/beacon-trade-india",
+          `/products/${res.data.categorySlug}`,
+          `/products/${res.data.categorySlug}/${res.data.slug}`,
+        ]);
       } else {
         setActionError(res.message || "Failed to create product.");
       }
@@ -366,6 +405,16 @@ export default function ProductsTab({ token }: Props) {
           p.id === productId ? { ...p, stock: { ...p.stock, status: newStatus } } : p
         )
       );
+      const prod = products.find((p) => p.id === productId);
+      if (prod) {
+        triggerRevalidation([
+          "/products",
+          "/beacon-trade",
+          "/beacon-trade-india",
+          `/products/${prod.categorySlug}`,
+          `/products/${prod.categorySlug}/${prod.slug}`,
+        ]);
+      }
     }
     setIsUpdating(false);
   };
@@ -393,11 +442,10 @@ export default function ProductsTab({ token }: Props) {
       brand: matchedBrand?.id || (prod as any).brand || brands[0]?.id || "",
       category: matchedCategory?.id || (prod as any).category || categories[0]?.id || "",
       grade: prod.grade || "",
-      packSize: prod.packSize || "300ml Cartridge",
       quoteUnit: prod.quoteUnit || "pcs",
       pricingMode: prod.pricing?.mode === "public" ? "public" : "quote_only",
       priceAmount: prod.pricing?.amount ? String(prod.pricing.amount) : "",
-      mrp: (prod.pricing as any)?.mrp ? String((prod.pricing as any).mrp) : "",
+      mrp: prod.pricing?.mrp ? String(prod.pricing.mrp) : "",
       gstPercent: prod.pricing?.gstPercent ?? 18,
       stockStatus: prod.stock?.status || "in_stock",
       shortDescription: prod.shortDescription || "",
@@ -689,7 +737,7 @@ export default function ProductsTab({ token }: Props) {
         brand: editFormData.brand,
         category: editFormData.category,
         grade: editFormData.grade.trim() || undefined,
-        packSize: editFormData.packSize.trim() || undefined,
+        packSize: sizesArray[0]?.label || undefined,
         quoteUnit: editFormData.quoteUnit.trim() || "pcs",
         shortDescription: editFormData.shortDescription.trim() || undefined,
         description: editFormData.description.trim() || undefined,
@@ -727,10 +775,19 @@ export default function ProductsTab({ token }: Props) {
         setProducts((prev) =>
           prev.map((p) => (p.id === editingProduct.id ? { ...p, ...res.data } : p))
         );
+        const updatedCat = res.data.categorySlug || editingProduct.categorySlug;
+        const updatedSlug = res.data.slug || editingProduct.slug;
         setEditingProduct(null);
         setSuccessMessage(
           `Product "${res.data.name}" updated successfully. Any replaced or removed images were purged from Cloudinary.`
         );
+        triggerRevalidation([
+          "/products",
+          "/beacon-trade",
+          "/beacon-trade-india",
+          `/products/${updatedCat}`,
+          `/products/${updatedCat}/${updatedSlug}`,
+        ]);
       } else {
         setActionError(res.message || "Failed to update product.");
       }
@@ -747,11 +804,21 @@ export default function ProductsTab({ token }: Props) {
     setIsDeleting(true);
     setActionError(null);
 
+    const deletedCat = deletingProduct.categorySlug;
+    const deletedSlug = deletingProduct.slug;
+
     const res = await deleteAdminProductApi(token, deletingProduct.id);
     if (res.success) {
       setProducts((prev) => prev.filter((p) => p.id !== deletingProduct.id));
       setDeletingProduct(null);
       setSuccessMessage("Product deleted successfully.");
+      triggerRevalidation([
+        "/products",
+        "/beacon-trade",
+        "/beacon-trade-india",
+        `/products/${deletedCat}`,
+        `/products/${deletedCat}/${deletedSlug}`,
+      ]);
     } else {
       setActionError(res.message || "Failed to delete product.");
     }
@@ -1395,9 +1462,17 @@ export default function ProductsTab({ token }: Props) {
                 {/* Card Actions Footer */}
                 <div className="px-4 py-3 bg-slate-50/60 border-t border-slate-100 flex items-center justify-between gap-2">
                   <div className="text-[11px] font-mono font-bold text-slate-600">
-                    {prod.pricing?.mode === "public" && prod.pricing?.amount
-                      ? `₹${prod.pricing.amount.toLocaleString()} / ${prod.quoteUnit || "pcs"}`
-                      : "RFQ Quote Only"}
+                    {prod.pricing?.mode === "public" && prod.pricing?.amount ? (
+                      <span className="text-slate-900 font-extrabold">
+                        ₹{prod.pricing.amount.toLocaleString()}{" "}
+                        <span className="font-normal text-slate-500">/ {prod.quoteUnit || "pcs"}</span>
+                      </span>
+                    ) : (
+                      <span>
+                        RFQ Only{" "}
+                        <span className="font-normal text-slate-400">({prod.quoteUnit || "pcs"})</span>
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-1">
@@ -1484,9 +1559,19 @@ export default function ProductsTab({ token }: Props) {
                     </td>
 
                     <td className="p-4 font-mono text-slate-600 text-[11px]">
-                      {prod.pricing?.mode === "public" && prod.pricing?.amount
-                        ? `₹${prod.pricing.amount.toLocaleString()}`
-                        : "RFQ Only"}
+                      {prod.pricing?.mode === "public" && prod.pricing?.amount ? (
+                        <div>
+                          <span className="font-bold text-slate-900">₹{prod.pricing.amount.toLocaleString()}</span>
+                          <span className="text-slate-400 text-[10px] block">per {prod.quoteUnit || prod.pricing?.unit || "pcs"}</span>
+                        </div>
+                      ) : (
+                        <div>
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                            RFQ Only
+                          </span>
+                          <span className="text-slate-400 text-[10px] block mt-0.5">unit: {prod.quoteUnit || prod.pricing?.unit || "pcs"}</span>
+                        </div>
+                      )}
                     </td>
 
                     <td className="p-4">
@@ -1719,15 +1804,15 @@ export default function ProductsTab({ token }: Props) {
                 </div>
               </div>
 
-              {/* Grade, Pack Size, Quote Unit */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              {/* Grade / Type & Default Unit */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Grade / Type
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Neutral Cure"
+                    placeholder="e.g. Neutral Cure, High Modulus"
                     value={addFormData.grade}
                     onChange={(e) => setAddFormData({ ...addFormData, grade: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
@@ -1736,28 +1821,19 @@ export default function ProductsTab({ token }: Props) {
 
                 <div>
                   <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Pack Size
+                    Default Unit (Packaging / Quoting Unit)
                   </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 300ml Cartridge"
-                    value={addFormData.packSize}
-                    onChange={(e) => setAddFormData({ ...addFormData, packSize: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Default Unit
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. pcs, sausages, boxes"
+                  <select
                     value={addFormData.quoteUnit}
                     onChange={(e) => setAddFormData({ ...addFormData, quoteUnit: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none"
-                  />
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:border-secondary focus:outline-none bg-white"
+                  >
+                    {TRADE_UNITS.map((u) => (
+                      <option key={u.value} value={u.value}>
+                        {u.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -1893,15 +1969,14 @@ export default function ProductsTab({ token }: Props) {
 
                 <div>
                   <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Price Amount (₹)
+                    Selling / Reference Price (₹)
                   </label>
                   <input
                     type="number"
                     placeholder="e.g. 450"
-                    disabled={addFormData.pricingMode === "quote_only"}
                     value={addFormData.priceAmount}
                     onChange={(e) => setAddFormData({ ...addFormData, priceAmount: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none"
                   />
                 </div>
 
@@ -1922,6 +1997,32 @@ export default function ProductsTab({ token }: Props) {
                     <option value="on_request">On Request</option>
                   </select>
                 </div>
+              </div>
+
+              {/* Pricing Visibility Indicator */}
+              <div className="p-3 rounded-xl border text-[11px] font-mono flex items-center justify-between gap-2 -mt-1 bg-slate-50 border-slate-200">
+                {addFormData.pricingMode === "public" ? (
+                  <span className="text-emerald-700 font-bold flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[16px]">visibility</span>
+                    Public Mode: Price will be shown on the website as ₹{addFormData.priceAmount || "0"} / {addFormData.quoteUnit} + {addFormData.gstPercent}% GST
+                  </span>
+                ) : (
+                  <div className="flex items-center justify-between w-full">
+                    <span className="text-amber-800 font-semibold flex items-center gap-1.5">
+                      <span className="material-symbols-outlined text-[16px]">visibility_off</span>
+                      Quote / RFQ Mode: Price is hidden on website (shows &quot;Wholesale Trade RFQ&quot;).
+                    </span>
+                    {addFormData.priceAmount && (
+                      <button
+                        type="button"
+                        onClick={() => setAddFormData({ ...addFormData, pricingMode: "public" })}
+                        className="text-[11px] text-blue-700 font-bold hover:underline cursor-pointer bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200"
+                      >
+                        Make Public Now →
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Short & Full Description */}
@@ -1949,6 +2050,38 @@ export default function ProductsTab({ token }: Props) {
                   onChange={(e) => setAddFormData({ ...addFormData, surfaces: e.target.value })}
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
                 />
+              </div>
+
+              {/* Sizes & Colours */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Available Sizes / Packaging (comma-separated)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 300 ml, 600 ml sausage, 20 kg pail"
+                    value={addFormData.sizes}
+                    onChange={(e) => setAddFormData({ ...addFormData, sizes: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                  />
+                  <p className="text-[10px] text-slate-400 mt-1 font-mono">
+                    First size is automatically used as the primary pack size.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Available Colours (comma-separated)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Black, White, Clear, Grey, Bronze"
+                    value={addFormData.colours}
+                    onChange={(e) => setAddFormData({ ...addFormData, colours: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
+                  />
+                </div>
               </div>
 
               <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 sticky bottom-0 bg-white py-2">
@@ -2090,15 +2223,15 @@ export default function ProductsTab({ token }: Props) {
                 </div>
               </div>
 
-              {/* Grade, Pack Size, Quote Unit */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              {/* Grade / Type & Default Unit */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Grade / Type
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Neutral Cure"
+                    placeholder="e.g. Neutral Cure, High Modulus"
                     value={editFormData.grade}
                     onChange={(e) => setEditFormData({ ...editFormData, grade: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
@@ -2107,28 +2240,19 @@ export default function ProductsTab({ token }: Props) {
 
                 <div>
                   <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Pack Size
+                    Default Unit (Packaging / Quoting Unit)
                   </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 300ml Cartridge"
-                    value={editFormData.packSize}
-                    onChange={(e) => setEditFormData({ ...editFormData, packSize: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Default Unit
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. pcs, sausages, boxes"
+                  <select
                     value={editFormData.quoteUnit}
                     onChange={(e) => setEditFormData({ ...editFormData, quoteUnit: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none"
-                  />
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:border-secondary focus:outline-none bg-white"
+                  >
+                    {TRADE_UNITS.map((u) => (
+                      <option key={u.value} value={u.value}>
+                        {u.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -2376,15 +2500,14 @@ export default function ProductsTab({ token }: Props) {
 
                 <div>
                   <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Price Amount (₹)
+                    Selling / Reference Price (₹)
                   </label>
                   <input
                     type="number"
                     placeholder="e.g. 450"
-                    disabled={editFormData.pricingMode === "quote_only"}
                     value={editFormData.priceAmount}
                     onChange={(e) => setEditFormData({ ...editFormData, priceAmount: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono focus:border-secondary focus:outline-none"
                   />
                 </div>
 
@@ -2418,6 +2541,32 @@ export default function ProductsTab({ token }: Props) {
                     <option value="on_request">🔵 On Request</option>
                   </select>
                 </div>
+              </div>
+
+              {/* Pricing Visibility Indicator */}
+              <div className="p-3 rounded-xl border text-[11px] font-mono flex items-center justify-between gap-2 -mt-1 bg-slate-50 border-slate-200">
+                {editFormData.pricingMode === "public" ? (
+                  <span className="text-emerald-700 font-bold flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[16px]">visibility</span>
+                    Public Mode: Price will be shown on the website as ₹{editFormData.priceAmount || "0"} / {editFormData.quoteUnit} + {editFormData.gstPercent}% GST
+                  </span>
+                ) : (
+                  <div className="flex items-center justify-between w-full">
+                    <span className="text-amber-800 font-semibold flex items-center gap-1.5">
+                      <span className="material-symbols-outlined text-[16px]">visibility_off</span>
+                      Quote / RFQ Mode: Price is hidden on website (shows &quot;Wholesale Trade RFQ&quot;).
+                    </span>
+                    {editFormData.priceAmount && (
+                      <button
+                        type="button"
+                        onClick={() => setEditFormData({ ...editFormData, pricingMode: "public" })}
+                        className="text-[11px] text-blue-700 font-bold hover:underline cursor-pointer bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200"
+                      >
+                        Make Public Now →
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Short & Full Description */}
@@ -2486,6 +2635,9 @@ export default function ProductsTab({ token }: Props) {
                     onChange={(e) => setEditFormData({ ...editFormData, sizes: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-secondary focus:outline-none"
                   />
+                  <p className="text-[10px] text-slate-400 mt-1 font-mono">
+                    Shown as selectable packaging options on product page. First size is used as the primary pack size.
+                  </p>
                 </div>
 
                 <div>

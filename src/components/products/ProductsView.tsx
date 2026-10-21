@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import ProductCard from "../ProductCard";
 import SealantHelper from "../SealantHelper";
 import { useQuote } from "../QuoteContext";
-import { CountUp, PageBackground, ProductImage, Reveal, Ruler, SectionHeading, StockBadge } from "../ui";
+import { CountUp, ProductImage, Reveal, Ruler, SectionHeading, StockBadge } from "../ui";
 import { routes, site, waLink } from "../../lib/site";
 import type { CategoryDTO, ProductDTO, ProductsPageData } from "../../lib/types";
 
@@ -249,7 +249,6 @@ export default function ProductsView({ data }: { data: ProductsPageData }) {
   const shownBrands = data.brands.filter((b) => b.productCount > 0);
   return (
     <>
-      <PageBackground />
       <Hero data={data} />
 
       {/* 01 Categories */}

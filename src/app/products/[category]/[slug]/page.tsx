@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
-import GlobalBackground from "@/components/GlobalBackground";
 import ProductDetailClient from "./_components/ProductDetailClient";
 import { fetchProductByIdentifier, fetchAllProducts } from "@/lib/api";
 
@@ -50,7 +49,6 @@ export default function ProductDetailPage({
 }) {
   return (
     <>
-      <GlobalBackground />
       <Navbar />
       <main className="w-full pt-32 min-h-screen relative">
         <Suspense

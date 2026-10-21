@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import SetBuilder from "./SetBuilder";
 import SealantHelper from "../SealantHelper";
-import { PageBackground, ProductImage, Reveal, Ruler, SectionHeading } from "../ui";
+import { ProductImage, Reveal, Ruler, SectionHeading } from "../ui";
 import { routes, site, waLink } from "../../lib/site";
 import type { SolutionsPageData } from "../../lib/types";
 
@@ -32,7 +32,6 @@ export default function SolutionsView({ data }: { data: SolutionsPageData }) {
   if (!app || apps.length === 0) {
     return (
       <>
-        <PageBackground />
         <section className="relative overflow-hidden pb-14 pt-36 sm:pb-16 lg:pt-44 min-h-[60vh] flex items-center justify-center">
           <div className="text-center max-w-md mx-auto p-8 rounded-3xl bg-white/70 border border-black/10 backdrop-blur-xl">
             <span className="material-symbols-outlined text-[54px] text-slate-300 mb-3 block">domain_disabled</span>
@@ -51,8 +50,6 @@ export default function SolutionsView({ data }: { data: SolutionsPageData }) {
 
   return (
     <>
-      <PageBackground />
-
       {/* Hero + job selector */}
       <section className="relative overflow-hidden pb-14 pt-36 sm:pb-16 lg:pt-44">
         <div aria-hidden className="pointer-events-none absolute inset-0 opacity-20 [background-image:linear-gradient(to_right,#b4c6f2_1px,transparent_1px),linear-gradient(to_bottom,#b4c6f2_1px,transparent_1px)] [background-size:4.5rem_4.5rem]" />

@@ -3,6 +3,7 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { sectionVariants } from "./animations";
+import { site, waLink } from "@/lib/site";
 
 export default function CallToAction() {
   return (
@@ -44,20 +45,20 @@ export default function CallToAction() {
 
               <a
                 className="px-7 py-4 rounded-full bg-slate-200/60 border border-black/5 hover:bg-slate-300 text-slate-900 font-label-lg text-label-lg transition-all flex items-center gap-2"
-                href="https://wa.me/919820045678"
+                href={waLink("Hello Beacon Trade team, I have a BOQ / estimation request.")}
                 rel="noopener noreferrer"
                 target="_blank"
               >
-                <span className="material-symbols-outlined text-secondary text-[20px]">chat</span>
-                <span>WhatsApp Direct: +91 98200 45678</span>
+                <span className="material-symbols-outlined text-emerald-600 text-[20px]">chat</span>
+                <span>WhatsApp Direct: {site.whatsappDisplay}</span>
               </a>
 
               <a
                 className="px-6 py-4 rounded-full bg-slate-200/60 border border-black/5 hover:bg-slate-300 text-slate-900 font-label-lg text-label-lg transition-all flex items-center gap-2"
-                href="tel:+912227784090"
+                href={`tel:${site.phone.tel}`}
               >
                 <span className="material-symbols-outlined text-secondary text-[20px]">call</span>
-                <span>Call Estimator</span>
+                <span>Call: {site.phone.display}</span>
               </a>
             </div>
 

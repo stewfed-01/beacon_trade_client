@@ -93,6 +93,11 @@ export default function ContactClient() {
                   <a href={`tel:${site.phone.tel}`} className="text-slate-700 hover:text-secondary mt-1 block font-mono font-semibold">
                     {site.phone.display}
                   </a>
+                  {site.phoneSecondary && (
+                    <a href={`tel:${site.phoneSecondary.tel}`} className="text-slate-500 hover:text-secondary block font-mono text-xs">
+                      Alt: {site.phoneSecondary.display}
+                    </a>
+                  )}
                 </div>
               </div>
 
@@ -110,8 +115,8 @@ export default function ContactClient() {
                 <span className="material-symbols-outlined text-emerald-600 text-[24px] mt-0.5">chat</span>
                 <div>
                   <span className="font-bold text-slate-900 block font-headline-sm text-base">WhatsApp Support Desk</span>
-                  <a href={waLink("Hello Beacon Trade team, I have a query.")} target="_blank" rel="noopener noreferrer" className="text-emerald-700 font-bold hover:underline mt-1 block">
-                    Chat with Trade Representative
+                  <a href={waLink("Hello Beacon Trade team, I have a query.")} target="_blank" rel="noopener noreferrer" className="text-emerald-700 font-bold hover:underline mt-1 block font-mono">
+                    {site.whatsappDisplay} (Chat Now)
                   </a>
                 </div>
               </div>

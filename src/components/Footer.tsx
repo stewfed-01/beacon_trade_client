@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { routes, site } from "../lib/site";
+import { routes, site, waLink } from "../lib/site";
 
 const slug = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 const DEFAULT_CATEGORIES = [
@@ -30,6 +30,7 @@ export default function Footer({ categories = DEFAULT_CATEGORIES }: { categories
             <p className="font-headline-sm text-[18px] uppercase tracking-wider text-secondary">{site.tagline}</p>
             <div className="space-y-2 pt-1 font-body-sm text-body-sm text-white/80">
               <a href={`tel:${site.phone.tel}`} className="flex items-center gap-2 hover:text-secondary"><span className="material-symbols-outlined text-[18px] text-secondary">call</span>{site.phone.display}</a>
+              <a href={waLink("Hello Beacon Trade team, I have a quick inquiry.")} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-emerald-400"><span className="material-symbols-outlined text-[18px] text-emerald-400">chat</span>WhatsApp: {site.whatsappDisplay}</a>
               <a href={`mailto:${site.email}`} className="flex items-center gap-2 hover:text-secondary"><span className="material-symbols-outlined text-[18px] text-secondary">mail</span>{site.email}</a>
               <p className="flex items-start gap-2"><span className="material-symbols-outlined shrink-0 text-[18px] text-secondary">location_on</span>{site.address}</p>
             </div>

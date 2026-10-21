@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
-import GlobalBackground from "@/components/GlobalBackground";
 import AboutClient from "./_components/AboutClient";
 
 export const metadata: Metadata = {
@@ -15,7 +14,6 @@ export const metadata: Metadata = {
 export default function AboutPage() {
   return (
     <>
-      <GlobalBackground />
       <Navbar />
       <main className="w-full pt-32 min-h-screen relative">
         <AboutClient />

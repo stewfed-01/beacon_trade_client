@@ -38,7 +38,7 @@ export default function ProductCatalog() {
             tags: `${p.name} ${p.code} ${p.brandName} ${p.categoryName} ${(p.searchKeywords || []).join(" ")}`,
             stock: p.stock?.status === "in_stock" ? "MMR Depot Stock" : "Available on Order",
             code: p.code,
-            img: p.images?.[0]?.url || (p as any).imageUrl || "/logo.png",
+            img: p.images?.[0]?.url || (p as any).imageUrl || "/Beacon_Logo.png",
             badge: p.standards?.[0] || (p.stock?.status === "in_stock" ? "Ready Stock" : "Special Order"),
             brand: p.brandName,
             title: p.name,

@@ -5,24 +5,6 @@ import { animate, motion, useInView, useReducedMotion } from "framer-motion";
 import { STOCK_META } from "../lib/options";
 import type { StockStatus } from "../lib/types";
 
-/** Fixed ambient background used behind every inner page (same as the homepage). */
-export function PageBackground() {
-  return (
-    <div className="pointer-events-none fixed inset-0 z-[-1] overflow-hidden bg-[#f8fafc]">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_30%,#ffffff,transparent_80%)]" />
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#00000008_1px,transparent_1px),linear-gradient(to_bottom,#00000008_1px,transparent_1px)] bg-[size:32px_32px]" />
-      <motion.div
-        animate={{ scale: [1, 1.2, 1], opacity: [0.2, 0.4, 0.2] }} transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute left-[-10%] top-[-20%] h-[50%] w-[50%] rounded-full bg-secondary/15 blur-[120px]"
-      />
-      <motion.div
-        animate={{ scale: [1, 1.3, 1], opacity: [0.15, 0.3, 0.15] }} transition={{ duration: 12, repeat: Infinity, ease: "easeInOut", delay: 2 }}
-        className="absolute bottom-[-10%] right-[-10%] h-[60%] w-[60%] rounded-full bg-primary/10 blur-[150px]"
-      />
-    </div>
-  );
-}
-
 /** Measuring-tape strip: a small industrial detail used under headers. */
 export function Ruler({ className = "" }: { className?: string }) {
   return (

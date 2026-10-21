@@ -272,7 +272,7 @@ export default function RepairsClient() {
                   <span className="block text-[11px] font-label-spec uppercase tracking-wider text-emerald-700">
                     WhatsApp Façade Engineer
                   </span>
-                  <span className="font-bold text-emerald-950">+91 98200 45678</span>
+                  <span className="font-bold text-emerald-950">{site.whatsappDisplay}</span>
                 </div>
               </a>
             </div>

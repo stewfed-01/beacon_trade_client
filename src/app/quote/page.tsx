@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
-import GlobalBackground from "@/components/GlobalBackground";
 import QuoteClient from "./_components/QuoteClient";
 
 export const metadata: Metadata = {
@@ -15,7 +14,6 @@ export const metadata: Metadata = {
 export default function QuotePage() {
   return (
     <>
-      <GlobalBackground />
       <Navbar />
       <main className="w-full pt-32 min-h-screen relative">
         <QuoteClient />

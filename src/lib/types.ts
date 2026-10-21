@@ -23,7 +23,7 @@ export interface ProductDTO {
   imageUrl?: string;                // primary image URL fallback
   datasheetUrl?: string;            // datasheet?.url
   datasheetRequiresPhone: boolean;  // datasheetRequiresPhone
-  pricing: { mode: "quote_only" | "public"; amount?: number; unit?: string; gstPercent?: number };
+  pricing: { mode: "quote_only" | "public"; amount?: number; unit?: string; gstPercent?: number; mrp?: number };
   quoteUnit: string;                // quoteUnit
   stock: { status: StockStatus; note?: string }; // stock
   isFeatured: boolean;

@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { sectionVariants, staggerContainer, cardVariants } from "./animations";
 import { useQuote } from "./QuoteContext";
 import { fetchProjects } from "@/lib/api";
-import { routes } from "@/lib/site";
+import { routes, site } from "@/lib/site";
 import type { ProjectCardDTO } from "@/lib/types";
 
 export default function RepairsAndProjects() {
@@ -110,7 +110,7 @@ export default function RepairsAndProjects() {
               </button>
               <a
                 className="px-5 py-3 rounded-full bg-slate-100/50 border border-black/5 hover:bg-slate-300 text-slate-900 font-label-lg text-label-lg transition-all flex items-center gap-2"
-                href="tel:+912227784090"
+                href={`tel:${site.phone.tel}`}
               >
                 <span className="material-symbols-outlined text-secondary text-[18px]">call</span>
                 <span>Speak to Remedial Desk</span>
@@ -159,7 +159,7 @@ export default function RepairsAndProjects() {
                         <img
                           className="w-full h-full object-cover mix-blend-multiply group-hover:scale-105 transition-transform duration-500"
                           alt={pr.title}
-                          src={pr.coverUrl || "/logo.png"}
+                          src={pr.coverUrl || "/Beacon_Logo.png"}
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent"></div>
                         <div className="absolute bottom-3 left-3 right-3">

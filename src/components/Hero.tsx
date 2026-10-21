@@ -11,6 +11,7 @@ import {
   MotionValue,
   Variants,
 } from "framer-motion";
+import { waLink } from "@/lib/site";
 
 /* ------------------------------------------------------------------ */
 /* 1. PHOTOS. Replace `img` with your real photos, e.g. "/hero/995.jpg"  */
@@ -376,8 +377,13 @@ export default function Hero() {
               <span className="material-symbols-outlined text-[20px] text-secondary">download</span>
               <span>Download Catalogue (PDF 18MB)</span>
             </a>
-            <a href="https://wa.me/919820045678" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-full border border-black/10 bg-slate-200/40 px-5 py-3.5 font-label-lg text-label-lg text-slate-900 backdrop-blur-xl transition-all hover:bg-slate-200/60">
-              <span className="material-symbols-outlined text-[20px] text-secondary">chat</span>
+            <a
+              href={waLink("Hello Beacon Trade team, I would like to inquire about your product catalog.")}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 rounded-full border border-black/10 bg-slate-200/40 px-5 py-3.5 font-label-lg text-label-lg text-slate-900 backdrop-blur-xl transition-all hover:bg-slate-200/60"
+            >
+              <span className="material-symbols-outlined text-[20px] text-emerald-600">chat</span>
               <span>WhatsApp Direct</span>
             </a>
           </motion.div>

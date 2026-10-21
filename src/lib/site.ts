@@ -2,8 +2,10 @@
 export const site = {
   name: "Beacon Trade",
   tagline: "Where Quality Beckons",
-  phone: { display: "+91 22 2778 4090", tel: "+912227784090" },
-  whatsapp: "919820045678",
+  phone: { display: "+91 97680 24800", tel: "+919768024800" },
+  phoneSecondary: { display: "+91 98334 27655", tel: "+919833427655" },
+  whatsapp: "919833427655",
+  whatsappDisplay: "+91 98334 27655",
   email: "info@beacontrade.in",
   address: "Plot C-48/2, TTC Industrial Area, MIDC Pawane / Turbhe Corridor, Navi Mumbai, MH 400705",
   area: "Turbhe MIDC, Navi Mumbai",

@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
-import GlobalBackground from "@/components/GlobalBackground";
 import ProjectsClient from "./_components/ProjectsClient";
 import { fetchProjects } from "@/lib/api";
 
@@ -18,7 +17,6 @@ export default async function ProjectsPage() {
 
   return (
     <>
-      <GlobalBackground />
       <Navbar />
       <main className="w-full pt-32 min-h-screen relative">
         <ProjectsClient projects={projects} />

@@ -8,6 +8,7 @@ import {
   updateAdminBrandApi,
   deleteAdminBrandApi,
   uploadAssetApi,
+  triggerRevalidation,
 } from "@/lib/api";
 import { routes } from "@/lib/site";
 import type { BrandDTO } from "@/lib/types";
@@ -248,6 +249,13 @@ export default function BrandsTab({ token }: Props) {
         setSuccessMessage(`Brand "${res.data.displayName}" added successfully!`);
         setIsAddModalOpen(false);
         resetAddForm();
+        triggerRevalidation([
+          "/brands",
+          `/brands/${res.data.slug}`,
+          "/products",
+          "/beacon-trade",
+          "/beacon-trade-india",
+        ]);
       } else {
         setActionError(res.message || "Failed to create brand.");
       }
@@ -362,8 +370,16 @@ export default function BrandsTab({ token }: Props) {
         setBrands((prev) =>
           prev.map((b) => (b.id === editingBrand.id ? { ...b, ...res.data } : b))
         );
+        const updatedSlug = res.data.slug || editingBrand.slug;
         setEditingBrand(null);
         setSuccessMessage(`Brand "${res.data.displayName}" updated successfully.`);
+        triggerRevalidation([
+          "/brands",
+          `/brands/${updatedSlug}`,
+          "/products",
+          "/beacon-trade",
+          "/beacon-trade-india",
+        ]);
       } else {
         setActionError(res.message || "Failed to update brand.");
       }
@@ -379,11 +395,20 @@ export default function BrandsTab({ token }: Props) {
     setIsDeleting(true);
     setActionError(null);
 
+    const deletedSlug = deletingBrand.slug;
+
     const res = await deleteAdminBrandApi(token, deletingBrand.id);
     if (res.success) {
       setBrands((prev) => prev.filter((b) => b.id !== deletingBrand.id));
       setDeletingBrand(null);
       setSuccessMessage("Brand deleted successfully.");
+      triggerRevalidation([
+        "/brands",
+        `/brands/${deletedSlug}`,
+        "/products",
+        "/beacon-trade",
+        "/beacon-trade-india",
+      ]);
     } else {
       setActionError(res.message || "Failed to delete brand.");
     }

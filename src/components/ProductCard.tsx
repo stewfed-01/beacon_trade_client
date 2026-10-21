@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { useQuote } from "./QuoteContext";
+import { useCompany } from "./CompanyContext";
 import { ProductImage, StockBadge } from "./ui";
 import { routes, waLink } from "../lib/site";
 import type { ProductDTO } from "../lib/types";
@@ -17,6 +18,7 @@ interface Props {
 /** Same fields, same order on every card, so a buyer can compare quickly (plan 3.2). */
 export default function ProductCard({ product: p, onDatasheet }: Props) {
   const { addItem, getQty } = useQuote();
+  const { isIndia } = useCompany();
   const qty = getQty(p.id);
   const href = routes.product(p);
   const extraSizes = Math.max(0, p.sizes.length - 3);
@@ -83,15 +85,36 @@ export default function ProductCard({ product: p, onDatasheet }: Props) {
           </dl>
         )}
 
-        <div className="mt-3 flex items-baseline gap-1.5">
-          {price ? (
-            <>
-              <span className="font-headline-md text-[24px] font-bold text-slate-900">₹{p.pricing.amount!.toLocaleString("en-IN")}</span>
-              <span className="text-[12px] text-slate-500">/ {p.pricing.unit ?? p.quoteUnit} + GST</span>
-            </>
+        {/* Dynamic Pricing: Wholesale RFQ for India (Projects) vs Trade Price for Everyday Buyers */}
+        <div className="mt-3">
+          {isIndia ? (
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="flex items-center gap-1.5 text-[12px] font-semibold text-slate-800">
+                <span className="material-symbols-outlined text-[16px] text-secondary">domain</span>
+                Wholesale Project RFQ
+              </span>
+              <span className="rounded bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 font-mono text-[10px] font-bold">
+                B2B Rates
+              </span>
+            </div>
+          ) : price ? (
+            <div className="flex flex-wrap items-baseline gap-1.5">
+              <span className="font-headline-md text-[24px] font-bold text-slate-900">
+                ₹{p.pricing.amount!.toLocaleString("en-IN")}
+              </span>
+              <span className="text-[12px] text-slate-500 font-mono">
+                / {p.pricing.unit ?? p.quoteUnit} + GST
+              </span>
+              {p.pricing.mrp && p.pricing.mrp > p.pricing.amount! && (
+                <span className="text-[11px] font-mono text-slate-400 line-through ml-1">
+                  ₹{p.pricing.mrp.toLocaleString("en-IN")}
+                </span>
+              )}
+            </div>
           ) : (
             <span className="flex items-center gap-1.5 text-[12px] font-medium text-slate-600">
-              <span className="material-symbols-outlined text-[16px] text-secondary">sell</span> Trade price on request
+              <span className="material-symbols-outlined text-[16px] text-secondary">sell</span>
+              Trade price on request
             </span>
           )}
         </div>
@@ -99,7 +122,9 @@ export default function ProductCard({ product: p, onDatasheet }: Props) {
         <div className="mt-auto space-y-2 pt-4">
           {out ? (
             <a
-              href={waLink(`Hello Beacon Trade, when will ${p.name} (${p.code}) be back in stock?`)} target="_blank" rel="noopener noreferrer"
+              href={waLink(`Hello ${isIndia ? "Beacon Trade India" : "Beacon Trade"}, when will ${p.name} (${p.code}) be back in stock?`)}
+              target="_blank"
+              rel="noopener noreferrer"
               className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-black/10 bg-slate-100 font-label-lg text-label-lg font-semibold text-slate-900 transition hover:bg-slate-200"
             >
               <span className="material-symbols-outlined text-[18px] text-secondary">chat</span> Ask about availability
@@ -115,7 +140,9 @@ export default function ProductCard({ product: p, onDatasheet }: Props) {
               }`}
             >
               <span className="material-symbols-outlined text-[18px]">{qty > 0 ? "check_circle" : "add_circle"}</span>
-              {qty > 0 ? `In your list · ${qty}` : "Add to Quote"}
+              {qty > 0
+                ? `${isIndia ? "In Project RFQ" : "In your list"} · ${qty}`
+                : isIndia ? "Add to Project RFQ" : "Add to Quote"}
             </button>
           )}
 

@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
-import GlobalBackground from "@/components/GlobalBackground";
 import ProjectDetailClient from "./_components/ProjectDetailClient";
 import { fetchProjectBySlug, fetchProjects } from "@/lib/api";
 
@@ -47,7 +46,6 @@ export default function ProjectDetailPage({
 }) {
   return (
     <>
-      <GlobalBackground />
       <Navbar />
       <main className="w-full pt-32 min-h-screen relative">
         <Suspense

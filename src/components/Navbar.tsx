@@ -141,7 +141,7 @@ export default function Navbar() {
               aria-expanded={activeTopModal === "phone"}
             >
               <span className="material-symbols-outlined text-[13px] sm:text-[14px] text-secondary">call</span>
-              <span className="hidden sm:inline">+91 22 2778 4090</span>
+              <span className="hidden sm:inline">{site.phone.display}</span>
               <span className="sm:hidden text-[9px] font-bold">Call</span>
               <span className="material-symbols-outlined text-[12px] opacity-70">
                 {activeTopModal === "phone" ? "expand_less" : "expand_more"}
@@ -349,11 +349,11 @@ export default function Navbar() {
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-sm sm:text-base font-bold text-emerald-400 tracking-wider">
-                          +91 98200 45678
+                          {site.whatsappDisplay}
                         </span>
                         <button
                           type="button"
-                          onClick={() => handleCopy("+91 98200 45678", "whatsapp")}
+                          onClick={() => handleCopy(site.whatsappDisplay, "whatsapp")}
                           className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 shrink-0"
                         >
                           <span className="material-symbols-outlined text-[13px]">
@@ -488,27 +488,6 @@ export default function Navbar() {
             </Link>
           </motion.div>
 
-          {/* Quick Search */}
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-            className="hidden xl:flex items-center flex-1 max-w-xs relative"
-          >
-            <form action={routes.products} method="GET" className="w-full">
-              <div className="w-full flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-slate-200/40 backdrop-blur-md hover:bg-slate-200/60 transition-all border border-black/5">
-                <span className="material-symbols-outlined text-slate-500 text-[18px]">
-                  search
-                </span>
-                <input
-                  name="q"
-                  className="w-full bg-transparent border-0 outline-none font-body-sm text-body-sm text-slate-900 placeholder:text-slate-400 focus:ring-0"
-                  placeholder="Search sealants, ACP, glass hardware..."
-                  type="text"
-                />
-              </div>
-            </form>
-          </motion.div>
 
           {/* Nav Items */}
           <motion.nav
@@ -580,17 +559,6 @@ export default function Navbar() {
               className="lg:hidden w-full bg-slate-50/95 backdrop-blur-3xl border-b border-black/5 overflow-hidden absolute top-full left-0 shadow-[0_20px_40px_rgba(5,19,44,0.1)]"
             >
               <div className="flex flex-col py-4 px-margin gap-4 max-w-[1440px] mx-auto">
-                <form action={routes.products} method="GET" className="w-full">
-                  <div className="w-full flex items-center gap-space-xs px-space-md py-2.5 rounded-full bg-slate-200/50 border border-black/5">
-                    <span className="material-symbols-outlined text-slate-500 text-[18px]">search</span>
-                    <input
-                      name="q"
-                      className="w-full bg-transparent border-0 outline-none font-body-sm text-body-sm text-slate-900 placeholder:text-slate-400 focus:ring-0"
-                      placeholder="Search sealants, ACP, glass..."
-                      type="text"
-                    />
-                  </div>
-                </form>
 
                 <Link
                   className="flex items-center justify-between px-space-md py-3 rounded-xl bg-secondary/10 hover:bg-secondary/20 border border-secondary/20 text-slate-900 transition-all"
@@ -660,8 +628,11 @@ export default function Navbar() {
                   <a href="mailto:info@beacontrade.in" className="flex items-center gap-2">
                     <span className="material-symbols-outlined text-[16px]">mail</span> info@beacontrade.in
                   </a>
-                  <a href="tel:+912227784090" className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[16px]">call</span> +91 22 2778 4090
+                  <a href={`tel:${site.phone.tel}`} className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-[16px]">call</span> {site.phone.display}
+                  </a>
+                  <a href={waLink("Hello Beacon Trade, I have a quick inquiry.")} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-emerald-600 font-bold">
+                    <span className="material-symbols-outlined text-[16px]">chat</span> WhatsApp: {site.whatsappDisplay}
                   </a>
                   <div className="flex items-center gap-2">
                     <span className="material-symbols-outlined text-[16px]">location_on</span> Turbhe MIDC, Navi Mumbai Hub
