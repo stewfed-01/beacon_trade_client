@@ -120,9 +120,7 @@ export default function AdminClient() {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4">
         <div className="flex flex-col items-center gap-3 text-white">
-          <span className="material-symbols-outlined text-[36px] text-secondary animate-spin">
-            progress_activity
-          </span>
+          <div className="h-9 w-9 rounded-full border-3 border-secondary border-t-transparent animate-spin" />
           <span className="font-mono text-xs uppercase tracking-wider text-slate-400">
             Checking Admin Credentials...
           </span>
@@ -193,7 +191,7 @@ export default function AdminClient() {
             >
               {isSubmitting ? (
                 <>
-                  <span className="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>
+                  <span className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin inline-block" />
                   <span>Verifying Credentials...</span>
                 </>
               ) : (

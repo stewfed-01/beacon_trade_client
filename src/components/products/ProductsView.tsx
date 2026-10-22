@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import ProductCard from "../ProductCard";
 import SealantHelper from "../SealantHelper";
 import { useQuote } from "../QuoteContext";
+import { useCompany } from "../CompanyContext";
 import { CountUp, ProductImage, Reveal, Ruler, SectionHeading, StockBadge } from "../ui";
 import { routes, site, waLink } from "../../lib/site";
 import type { CategoryDTO, ProductDTO, ProductsPageData } from "../../lib/types";
@@ -37,6 +38,7 @@ const HINTS = ["995", "VHB", "EPF 701", "backer rod", "floor spring", "ACP"];
 function Hero({ data }: { data: ProductsPageData }) {
   const router = useRouter();
   const { addItem } = useQuote();
+  const { homeHref } = useCompany();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -85,7 +87,7 @@ function Hero({ data }: { data: ProductsPageData }) {
 
       <div className="relative mx-auto max-w-[1440px] px-4 md:px-margin">
         <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-2 font-label-spec text-label-spec uppercase tracking-widest text-slate-500">
-          <Link href={routes.home} className="hover:text-primary">Home</Link>
+          <Link href={homeHref} className="hover:text-primary">Home</Link>
           <span className="material-symbols-outlined text-[14px]">chevron_right</span>
           <span className="text-slate-900">Products</span>
         </nav>
@@ -213,28 +215,28 @@ function CategoryTile({ c, i }: { c: CategoryDTO; i: number }) {
     <Link
       href={routes.category(c.slug)}
       onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty("--x", `${e.clientX - r.left}px`); e.currentTarget.style.setProperty("--y", `${e.clientY - r.top}px`); }}
-      className={`group relative flex h-full min-h-[200px] flex-col justify-between overflow-hidden rounded-[22px] border p-5 shadow-lg transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_16px_44px_rgba(245,158,11,0.22)] sm:p-6 ${
+      className={`group relative flex h-full min-h-[92px] sm:min-h-[200px] flex-col justify-between overflow-hidden rounded-md sm:rounded-[22px] border p-2.5 sm:p-5 lg:p-6 shadow-sm sm:shadow-lg transition-all duration-300 hover:-translate-y-1 sm:hover:-translate-y-1.5 hover:shadow-md sm:hover:shadow-[0_16px_44px_rgba(245,158,11,0.22)] ${
         big ? "border-white/10 bg-gradient-to-br from-primary via-[#102a63] to-[#0b1a36] text-white lg:min-h-[440px]" : "border-black/10 bg-white/75 text-slate-900 backdrop-blur-xl hover:border-secondary/60"
       }`}
     >
       {c.imageUrl && <img src={c.imageUrl} alt="" loading="lazy" className={`absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 ${big ? "opacity-30 mix-blend-luminosity" : "opacity-15"}`} />}
       <span aria-hidden className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100" style={{ background: "radial-gradient(260px circle at var(--x,50%) var(--y,0%), rgba(245,158,11,.22), transparent 70%)" }} />
-      <span aria-hidden className={`material-symbols-outlined pointer-events-none absolute -bottom-4 -right-3 select-none text-[120px] leading-none transition-transform duration-500 group-hover:-rotate-6 group-hover:scale-110 ${big ? "text-white/[0.07] lg:text-[220px]" : "text-primary/[0.07]"}`}>{c.icon ?? "category"}</span>
+      <span aria-hidden className={`material-symbols-outlined pointer-events-none absolute -bottom-2 -right-2 text-[52px] sm:-bottom-4 sm:-right-3 sm:text-[120px] select-none leading-none transition-transform duration-500 group-hover:-rotate-6 group-hover:scale-110 ${big ? "text-white/[0.07] lg:text-[220px]" : "text-primary/[0.07]"}`}>{c.icon ?? "category"}</span>
 
       <div className="relative flex items-start justify-between">
-        <span className={`rounded px-2 py-1 font-mono text-[12px] font-bold tracking-widest ${big ? "bg-secondary text-slate-900" : "bg-primary/10 text-primary"}`}>{String(i + 1).padStart(2, "0")}</span>
-        <span className={`rounded-full px-3 py-1 font-label-spec text-[11px] font-bold uppercase tracking-wider ${big ? "bg-white/15 text-white" : "bg-secondary/15 text-slate-800"}`}>{c.productCount} items</span>
+        <span className={`rounded px-1.5 py-0.5 sm:px-2 sm:py-1 font-mono text-[10px] sm:text-[12px] font-bold tracking-widest ${big ? "bg-secondary text-slate-900" : "bg-primary/10 text-primary"}`}>{String(i + 1).padStart(2, "0")}</span>
+        <span className={`rounded-full px-2 py-0.5 sm:px-3 sm:py-1 font-label-spec text-[9px] sm:text-[11px] font-bold uppercase tracking-wider ${big ? "bg-white/15 text-white" : "bg-secondary/15 text-slate-800"}`}>{c.productCount} items</span>
       </div>
 
-      <div className="relative mt-10">
-        <h3 className={`font-headline-md font-bold uppercase leading-[30px] ${big ? "text-[34px] leading-[36px] lg:text-[44px] lg:leading-[46px]" : "text-[26px]"}`}>{c.name}</h3>
-        {(big || wide) && c.intro && <p className={`mt-2 max-w-md font-body-md text-body-md ${big ? "text-white/75" : "text-slate-600"}`}>{c.intro}</p>}
-        <div className="mt-4 flex items-end justify-between gap-3">
-          <p className={`min-w-0 truncate font-label-spec text-[11px] uppercase tracking-wider ${big ? "text-white/60" : "text-slate-500"}`}>
+      <div className="relative mt-2 sm:mt-10">
+        <h3 className={`font-headline-md font-bold uppercase leading-tight line-clamp-2 sm:line-clamp-none ${big ? "text-[13px] sm:text-[34px] sm:leading-[36px] lg:text-[44px] lg:leading-[46px]" : "text-[13px] sm:text-[26px] sm:leading-[30px]"}`}>{c.name}</h3>
+        {(big || wide) && c.intro && <p className={`hidden sm:block mt-2 max-w-md font-body-md text-body-md ${big ? "text-white/75" : "text-slate-600"}`}>{c.intro}</p>}
+        <div className="mt-1.5 sm:mt-4 flex items-center justify-between gap-1.5 sm:gap-3">
+          <p className={`min-w-0 truncate font-label-spec text-[9px] sm:text-[11px] uppercase tracking-wider ${big ? "text-white/60" : "text-slate-500"}`}>
             {shown.join(" · ")}{more > 0 && ` +${more}`}
           </p>
-          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full transition-all duration-300 group-hover:translate-x-1 group-hover:bg-secondary group-hover:text-slate-900 ${big ? "bg-white/15 text-white" : "bg-primary/10 text-primary"}`}>
-            <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
+          <span className={`grid h-5 w-5 sm:h-10 sm:w-10 shrink-0 place-items-center rounded-full transition-all duration-300 group-hover:translate-x-1 group-hover:bg-secondary group-hover:text-slate-900 ${big ? "bg-white/15 text-white" : "bg-primary/10 text-primary"}`}>
+            <span className="material-symbols-outlined text-[13px] sm:text-[20px]">arrow_forward</span>
           </span>
         </div>
       </div>
@@ -252,7 +254,7 @@ export default function ProductsView({ data }: { data: ProductsPageData }) {
       <Hero data={data} />
 
       {/* 01 Categories */}
-      <section className="py-16 sm:py-20" aria-labelledby="cats">
+      <section className="py-8 sm:py-20" aria-labelledby="cats">
         <div className="mx-auto max-w-[1440px] px-4 md:px-margin">
           <SectionHeading index="01" kicker="Shop by category" title="Eight ranges," accent="one supplier">
             Every category has its own filters for brand, size, colour and application.
@@ -263,7 +265,7 @@ export default function ProductsView({ data }: { data: ProductsPageData }) {
               <p className="text-sm text-slate-600 font-medium">No product categories found in the database.</p>
             </div>
           ) : (
-            <div id="cats" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:auto-rows-[minmax(210px,auto)] lg:grid-cols-4">
+            <div id="cats" className="grid grid-cols-2 gap-2.5 sm:grid-cols-2 sm:gap-4 lg:auto-rows-[minmax(210px,auto)] lg:grid-cols-4">
               {data.categories.map((c, i) => (
                 <Reveal key={c.id} delay={Math.min(i, 4) * 0.05} className={`h-full ${i === 0 ? "sm:col-span-2 lg:col-span-2 lg:row-span-2" : i === 5 ? "sm:col-span-2 lg:col-span-2" : ""}`}>
                   <CategoryTile c={c} i={i} />
@@ -295,8 +297,8 @@ export default function ProductsView({ data }: { data: ProductsPageData }) {
                 ))}
               </div>
               <div className="mt-4 flex justify-center">
-                <Link href={routes.search("")} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-black/10 bg-white/70 px-6 font-label-lg text-label-lg font-semibold text-slate-900 backdrop-blur transition hover:border-secondary/60 hover:bg-secondary/10">
-                  Browse every product <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
+                <Link href={routes.allProducts} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-black/10 bg-white/70 px-6 font-label-lg text-label-lg font-semibold text-slate-900 backdrop-blur transition hover:border-secondary/60 hover:bg-secondary/10">
+                  Browse all products <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
                 </Link>
               </div>
             </>

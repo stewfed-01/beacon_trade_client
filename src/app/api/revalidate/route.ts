@@ -1,6 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "https://beacon-trade-server.vercel.app",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  "Access-Control-Allow-Credentials": "true",
+};
+
+export async function OPTIONS() {
+  return new NextResponse(null, {
+    status: 204,
+    headers: CORS_HEADERS,
+  });
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => ({}));
@@ -27,15 +41,18 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({
-      success: true,
-      revalidated: pathsToRevalidate,
-      timestamp: new Date().toISOString(),
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        revalidated: pathsToRevalidate,
+        timestamp: new Date().toISOString(),
+      },
+      { headers: CORS_HEADERS }
+    );
   } catch (error: any) {
     return NextResponse.json(
       { success: false, error: error?.message || "Revalidation failed" },
-      { status: 500 }
+      { status: 500, headers: CORS_HEADERS }
     );
   }
 }

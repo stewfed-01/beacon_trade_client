@@ -11,7 +11,6 @@ import { site, routes, waLink } from "@/lib/site";
 const TRADE_NAV_LINKS = [
   { label: "Products", href: routes.products },
   { label: "Brands", href: routes.brands },
-  { label: "Solutions", href: routes.solutions },
   { label: "Projects", href: routes.projects },
   { label: "About", href: routes.about },
   { label: "Contact", href: routes.contact },

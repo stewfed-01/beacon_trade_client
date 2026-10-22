@@ -43,7 +43,12 @@ export default function RootLayout({
       <head>
         <link rel="icon" href="/Beacon_Logo.png" type="image/png" />
         <link rel="apple-touch-icon" href="/Beacon_Logo.png" />
-        <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block"
+          rel="stylesheet"
+        />
       </head>
       <body
         className={`${inter.variable} ${barlowCondensed.variable} bg-slate-50 font-body-md text-slate-900 antialiased selection:bg-secondary selection:text-on-secondary`}

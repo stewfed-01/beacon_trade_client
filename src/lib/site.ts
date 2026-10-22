@@ -34,6 +34,7 @@ export const routes = {
   // COMMON (Both sides use these)
   quote: "/quote",
   products: "/products",
+  allProducts: "/products/all",
   category: (slug: string) => `/products/${slug}`,
   product: (p: { categorySlug: string; slug: string } | string, maybeSlug?: string) => {
     if (typeof p === "string") {
@@ -41,7 +42,7 @@ export const routes = {
     }
     return `/products/${p.categorySlug}/${p.slug}`;
   },
-  search: (q: string) => `/products?q=${encodeURIComponent(q)}`,
+  search: (q: string) => (q ? `/products/all?q=${encodeURIComponent(q)}` : "/products/all"),
 
   brands: "/brands",
   brand: (slug: string) => `/brands/${slug}`,

@@ -4,11 +4,31 @@ import React from "react";
 import Link from "next/link";
 import { site, routes } from "@/lib/site";
 
-const MILESTONES = [
-  { year: "2004", title: "Trade Counter Founded", desc: "Started wholesale distribution of architectural silicone and glazing hardware from Navi Mumbai." },
-  { year: "2012", title: "Authorized Dow & 3M Partnership", desc: "Recognized as an official master stockist for certified structural silicones and high-bond VHB tapes." },
-  { year: "2018", title: "Beacon Trade India Formed", desc: "Established dedicated corporate & infrastructure projects division with BOQ estimating and façade remedial services." },
-  { year: "2024+", title: "50,000+ Sq Ft Central Hub", desc: "Climate-controlled batch storage, same-day MMR logistics dispatch, and complete job-set packaging." },
+const CORE_STRENGTHS = [
+  {
+    icon: "history_edu",
+    badge: "20+ Years",
+    title: "Industry Experience",
+    desc: "Over two decades of hands-on expertise in architectural glazing, structural silicones, cladding materials, and building envelope restoration.",
+  },
+  {
+    icon: "verified_user",
+    badge: "Genuine Brands",
+    title: "Authorized Stockist",
+    desc: "Direct authorized stockist and distributor for globally trusted brands including DOW, 3M, Norton, McCoy Soudal, and Hardthread.",
+  },
+  {
+    icon: "warehouse",
+    badge: "Navi Mumbai Hub",
+    title: "Turbhe MIDC Depot",
+    desc: "Dedicated trade counter and central warehousing facility in Turbhe MIDC for instant counter pickup, batch inspection, and contractor collections.",
+  },
+  {
+    icon: "local_shipping",
+    badge: "Prompt Logistics",
+    title: "Fast MMR Dispatch",
+    desc: "Reliable distribution network delivering across Mumbai, Navi Mumbai, and Thane (MMR) for urgent site requirements and scheduled bulk orders.",
+  },
 ];
 
 export default function AboutClient() {
@@ -76,17 +96,38 @@ export default function AboutClient() {
         </div>
       </div>
 
-      {/* Timeline */}
+      {/* Core Strengths */}
       <div className="mb-16">
-        <h3 className="font-headline-sm text-2xl font-bold uppercase text-slate-900 mb-8 text-center">
-          Our Journey
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {MILESTONES.map((m) => (
-            <div key={m.year} className="p-6 rounded-2xl bg-slate-100 border border-slate-200">
-              <span className="font-headline-xl text-3xl font-bold text-secondary">{m.year}</span>
-              <h4 className="mt-2 font-headline-sm text-base font-bold text-slate-900">{m.title}</h4>
-              <p className="mt-2 text-xs text-slate-600 leading-relaxed">{m.desc}</p>
+        <div className="mb-8 text-center">
+          <span className="font-label-spec text-xs font-bold uppercase tracking-widest text-secondary">
+            Built on Reliability
+          </span>
+          <h3 className="mt-1 font-headline-sm text-2xl sm:text-3xl font-bold uppercase text-slate-900">
+            Core Strengths &amp; Capabilities
+          </h3>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+          {CORE_STRENGTHS.map((s) => (
+            <div
+              key={s.title}
+              className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm hover:shadow-md hover:border-secondary/40 transition-all duration-300 flex flex-col justify-between"
+            >
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <span className="material-symbols-outlined text-[32px] text-primary">
+                    {s.icon}
+                  </span>
+                  <span className="rounded-full bg-secondary/15 px-2.5 py-0.5 font-label-spec text-[10px] font-bold uppercase tracking-wider text-slate-800">
+                    {s.badge}
+                  </span>
+                </div>
+                <h4 className="font-headline-sm text-base font-bold uppercase text-slate-900">
+                  {s.title}
+                </h4>
+                <p className="mt-2 text-xs text-slate-600 leading-relaxed">
+                  {s.desc}
+                </p>
+              </div>
             </div>
           ))}
         </div>

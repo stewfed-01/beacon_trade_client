@@ -293,7 +293,7 @@ export default function ContactClient() {
               >
                 {isSubmitting ? (
                   <>
-                    <span className="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>
+                    <span className="h-4 w-4 rounded-full border-2 border-slate-900 border-t-transparent animate-spin inline-block" />
                     <span>Submitting Inquiry...</span>
                   </>
                 ) : (

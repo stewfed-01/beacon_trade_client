@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import SetBuilder from "./SetBuilder";
 import SealantHelper from "../SealantHelper";
 import { ProductImage, Reveal, Ruler, SectionHeading } from "../ui";
+import { useCompany } from "../CompanyContext";
 import { routes, site, waLink } from "../../lib/site";
 import type { SolutionsPageData } from "../../lib/types";
 
@@ -14,6 +15,7 @@ const ICONS: Record<string, string> = {
 };
 
 export default function SolutionsView({ data }: { data: SolutionsPageData }) {
+  const { homeHref } = useCompany();
   const { applications: apps, projects, rules } = data;
   const [slug, setSlug] = useState(apps[0]?.slug);
 
@@ -57,7 +59,7 @@ export default function SolutionsView({ data }: { data: SolutionsPageData }) {
           animate={{ x: ["-40%", "430%"] }} transition={{ duration: 14, repeat: Infinity, ease: "easeInOut", repeatDelay: 2 }} />
         <div className="relative mx-auto max-w-[1440px] px-4 md:px-margin">
           <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-2 font-label-spec text-label-spec uppercase tracking-widest text-slate-500">
-            <Link href={routes.home} className="hover:text-primary">Home</Link>
+            <Link href={homeHref} className="hover:text-primary">Home</Link>
             <span className="material-symbols-outlined text-[14px]">chevron_right</span>
             <span className="text-slate-900">Solutions</span>
           </nav>
