@@ -9,6 +9,13 @@ import { fetchCategoryProducts, fetchProductsPageData } from "@/lib/api";
 
 export async function generateStaticParams() {
   const data = await fetchProductsPageData();
+  if (!data?.categories || data.categories.length === 0) {
+    return [
+      { category: "tapes" },
+      { category: "fasteners" },
+      { category: "silicone-and-pu-sealants" },
+    ];
+  }
   return data.categories.map((c) => ({ category: c.slug }));
 }
 

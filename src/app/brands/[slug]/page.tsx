@@ -8,8 +8,11 @@ import BrandDetailClient from "./_components/BrandDetailClient";
 import { fetchBrandBySlug, fetchBrands } from "@/lib/api";
 
 export async function generateStaticParams() {
-  const brands = await fetchBrands();
-  return brands.map((b) => ({ slug: b.slug }));
+  const backendBrands = await fetchBrands();
+  if (!backendBrands || backendBrands.length === 0) {
+    return [{ slug: "tapesun" }, { slug: "hardthread" }, { slug: "dow" }];
+  }
+  return backendBrands.map((b) => ({ slug: b.slug }));
 }
 
 export async function generateMetadata({
@@ -22,8 +25,8 @@ export async function generateMetadata({
   if (!result?.brand) return { title: "Brand Not Found | Beacon Trade" };
 
   return {
-    title: `${result.brand.displayName} Authorized Distributor & Products | Beacon Trade`,
-    description: `Browse authentic ${result.brand.displayName} sealants and architectural hardware available at Beacon Trade Navi Mumbai.`,
+    title: `${result.brand.displayName || result.brand.name} Products | Beacon Trade`,
+    description: `Browse authentic ${result.brand.displayName || result.brand.name} products available at Beacon Trade Navi Mumbai.`,
   };
 }
 

@@ -49,9 +49,9 @@
   --color-tertiary: #0ea5e9;
   --color-primary-fixed-dim: #bfdbfe;
 
-  --radius-DEFAULT: 1rem;
-  --radius-lg: 2rem;
-  --radius-xl: 3rem;
+  --radius-DEFAULT: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
   --radius-full: 9999px;
 
   --spacing-space-md: 1rem;

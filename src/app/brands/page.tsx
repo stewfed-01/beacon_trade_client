@@ -7,9 +7,9 @@ import BrandsClient from "./_components/BrandsClient";
 import { fetchBrands } from "@/lib/api";
 
 export const metadata: Metadata = {
-  title: "Authorized Brands & Authenticity Certificates | Beacon Trade",
+  title: "Brands & Systems | Beacon Trade",
   description:
-    "Official authorized distributor for Dow Corning, 3M, McCoy Soudal, Bostik, Fischer, and Enox in Navi Mumbai and MMR.",
+    "Explore genuine architectural brands, proprietary product lines, and certified hardware catalogued by Beacon Trade Navi Mumbai.",
 };
 
 export default async function BrandsPage() {

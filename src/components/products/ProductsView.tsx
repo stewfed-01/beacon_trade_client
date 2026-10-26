@@ -306,16 +306,16 @@ export default function ProductsView({ data }: { data: ProductsPageData }) {
         </div>
       </section>
 
-      {/* 03 Sealant helper */}
+      {/* 03 Trade Advisor & Specifier */}
       <section className="relative overflow-hidden bg-[#0b1a36] py-16 text-white sm:py-24">
         <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.06] [background-image:linear-gradient(to_right,#fff_1px,transparent_1px),linear-gradient(to_bottom,#fff_1px,transparent_1px)] [background-size:3rem_3rem]" />
         <motion.div aria-hidden className="pointer-events-none absolute -top-1/2 left-0 h-[220%] w-[22%] -skew-x-[18deg] bg-gradient-to-r from-transparent via-secondary/20 to-transparent"
           animate={{ x: ["-60%", "520%"] }} transition={{ duration: 11, repeat: Infinity, ease: "easeInOut", repeatDelay: 3 }} />
         <div className="relative mx-auto max-w-[1440px] px-4 md:px-margin">
-          <SectionHeading index="03" kicker="Product finder" title="Which sealant" accent="do I need?" light>
-            Know the job but not the code? Answer three questions and get a suggestion with its datasheet.
+          <SectionHeading index="03" kicker="Trade specifier & advisor" title="Not sure what" accent="you need?" light>
+            Select your trade or material below. Answer simple step-by-step questions, calculate window weights, and find the exact specification and accessories checklist.
           </SectionHeading>
-          <SealantHelper rules={data.rules} />
+          <SealantHelper rules={data.rules} allProducts={data.searchIndex} />
         </div>
       </section>
 

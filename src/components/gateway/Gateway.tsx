@@ -166,53 +166,66 @@ export default function Gateway({ tradeHref = routes.trade, indiaHref = routes.i
           animate={{ x: ["-60%", "620%"] }} transition={{ duration: 13, repeat: Infinity, ease: "easeInOut", repeatDelay: 2 }} />
       )}
 
-      {/* Pristine white header for maximum logo contrast & corporate clarity */}
+      {/* Pristine white header with centered logo and clickable division links */}
       <header className="sticky top-0 z-50 w-full bg-white border-b border-slate-200/90 shadow-[0_2px_15px_rgba(0,0,0,0.06)]">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:py-3.5 md:px-margin">
-          <Link href="/" className="group flex items-center gap-3 sm:gap-4" aria-label="Beacon Trade Gateway">
-            <img
-              src="/Beacon_Logo.png"
-              alt="Beacon Trade logo"
-              className="h-11 sm:h-13 w-auto object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-105"
-            />
-            <div className="flex flex-col">
-              <div className="flex items-center gap-2">
-                <span className="font-headline-md text-[22px] sm:text-[26px] font-bold uppercase tracking-tight text-slate-900 leading-none">
-                  Beacon Trade
+        <div className="mx-auto grid max-w-[1440px] grid-cols-3 items-center px-4 py-3 sm:py-3.5 md:px-margin">
+          {/* Left Side: Beacon Trade */}
+          <div className="flex justify-start items-center">
+            <Link
+              href={tradeHref}
+              onClick={() => saveSide("trade")}
+              className="group flex items-center gap-1.5 sm:gap-2.5 py-1.5 px-2 sm:px-3.5 rounded-xl border border-transparent hover:border-slate-200 hover:bg-slate-50 transition-all text-left"
+              title="Visit Beacon Trade (Everyday Buyers & Retail)"
+            >
+              <div className="flex flex-col text-left">
+                <div className="flex items-center gap-1 sm:gap-1.5">
+                  <span className="font-headline-md text-[16px] sm:text-[22px] md:text-[25px] font-bold uppercase tracking-tight text-slate-900 group-hover:text-secondary transition-colors">
+                    Beacon Trade
+                  </span>
+                  <span className="material-symbols-outlined text-[16px] sm:text-[20px] text-secondary transition-transform group-hover:translate-x-1 shrink-0">
+                    arrow_forward
+                  </span>
+                </div>
+                <span className="hidden sm:inline-block font-label-spec text-[9px] sm:text-[10px] md:text-[11px] uppercase tracking-wider text-slate-500 font-semibold">
+                  Everyday Buyers &amp; Retail
                 </span>
-                <span className="h-2 w-2 rounded-full bg-secondary hidden sm:inline-block" />
               </div>
-              <span className="font-label-spec text-[10px] sm:text-[11px] uppercase tracking-wider text-slate-500 font-semibold mt-0.5">
-                Corporate &amp; Trade Gateway
-              </span>
-            </div>
-          </Link>
-          <div className="flex items-center gap-2.5">
-            {saved && (
-              <Link
-                href={href[saved]}
-                className="hidden lg:flex items-center gap-1.5 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-300/80 px-4 py-2 font-label-spec text-[11px] font-bold uppercase tracking-wider text-slate-800 transition-colors"
-              >
-                <span>Continue to {SIDES[saved].name}</span>
-                <span className="material-symbols-outlined text-[16px] text-secondary">arrow_forward</span>
-              </Link>
-            )}
-            <a
-              href={`tel:${site.phone.tel}`}
-              className="hidden min-h-10 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 font-label-lg text-label-lg text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 sm:flex"
+            </Link>
+          </div>
+
+          {/* Center: Beacon Logo */}
+          <div className="flex justify-center items-center">
+            <Link href="/" className="group flex flex-col items-center justify-center shrink-0" aria-label="Beacon Trade Gateway">
+              <img
+                src="/Beacon_Logo.png"
+                alt="Beacon Trade Logo"
+                className="h-10 sm:h-12 md:h-14 w-auto object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-105"
+              />
+            </Link>
+          </div>
+
+          {/* Right Side: Beacon Trade India */}
+          <div className="flex justify-end items-center">
+            <Link
+              href={indiaHref}
+              onClick={() => saveSide("india")}
+              className="group flex items-center gap-1.5 sm:gap-2.5 py-1.5 px-2 sm:px-3.5 rounded-xl border border-transparent hover:border-slate-200 hover:bg-slate-50 transition-all"
+              title="Visit Beacon Trade India (Corporate & Projects)"
             >
-              <span className="material-symbols-outlined text-[18px] text-secondary">call</span>
-              <span>{site.phone.display}</span>
-            </a>
-            <a
-              href={waLink("Hello Beacon Trade, I need some help choosing the right division.")}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex min-h-10 items-center gap-2 rounded-full bg-secondary px-5 font-label-lg text-label-lg font-bold text-slate-900 shadow-sm transition hover:bg-amber-400 hover:shadow-md active:scale-95"
-            >
-              <span className="material-symbols-outlined text-[18px]">chat</span>
-              <span>WhatsApp Desk</span>
-            </a>
+              <div className="flex flex-col">
+                <div className="flex items-center gap-1 sm:gap-1.5">
+                  <span className="font-headline-md text-[16px] sm:text-[22px] md:text-[25px] font-bold uppercase tracking-tight text-slate-900 group-hover:text-sky-600 transition-colors">
+                    Beacon Trade India
+                  </span>
+                  <span className="material-symbols-outlined text-[16px] sm:text-[20px] text-sky-600 transition-transform group-hover:translate-x-1 shrink-0">
+                    arrow_forward
+                  </span>
+                </div>
+                <span className="hidden sm:inline-block font-label-spec text-[9px] sm:text-[10px] md:text-[11px] uppercase tracking-wider text-slate-500 font-semibold">
+                  Corporate &amp; Projects
+                </span>
+              </div>
+            </Link>
           </div>
         </div>
       </header>

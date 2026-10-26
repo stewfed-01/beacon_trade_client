@@ -9,6 +9,12 @@ import { fetchProductByIdentifier, fetchAllProducts } from "@/lib/api";
 
 export async function generateStaticParams() {
   const products = await fetchAllProducts();
+  if (!products || products.length === 0) {
+    return [
+      { category: "tapes", slug: "tapesun-vhb-cwt-acrylic-foam-tape" },
+      { category: "fasteners", slug: "hardthread-self-drilling-screw-ss304" },
+    ];
+  }
   return products.map((p) => ({ category: p.categorySlug, slug: p.slug }));
 }
 

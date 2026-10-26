@@ -9,6 +9,12 @@ import { fetchProjectBySlug, fetchProjects } from "@/lib/api";
 
 export async function generateStaticParams() {
   const projects = await fetchProjects();
+  if (!projects || projects.length === 0) {
+    return [
+      { slug: "commercial-it-tower-curtain-wall-glazing" },
+      { slug: "corporate-headquarters-acp-cladding-and-weathersealing" },
+    ];
+  }
   return projects.map((p) => ({ slug: p.slug }));
 }
 

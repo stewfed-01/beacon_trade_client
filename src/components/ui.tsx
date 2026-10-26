@@ -21,14 +21,14 @@ export function SectionHeading({
       <div>
         <div className="mb-3 flex items-center gap-3 font-label-spec text-label-spec uppercase tracking-widest">
           <span className="rounded bg-secondary px-1.5 py-0.5 font-bold text-slate-900">{index}</span>
-          <span className={light ? "text-white/70" : "text-slate-500"}>{kicker}</span>
-          <span className={`h-px w-10 ${light ? "bg-white/25" : "bg-slate-400/50"}`} />
+          <span className={light ? "text-slate-300 font-semibold" : "text-slate-500 font-semibold"}>{kicker}</span>
+          <span className={`h-px w-10 ${light ? "bg-white/30" : "bg-slate-400/50"}`} />
         </div>
         <h2 className={`font-headline-xl text-[34px] font-bold uppercase leading-[38px] tracking-tight md:text-headline-xl ${light ? "text-white" : "text-slate-900"}`}>
           {title}{accent && <> <span className="text-secondary">{accent}</span></>}
         </h2>
       </div>
-      {children && <div className={`max-w-md font-body-md text-body-md ${light ? "text-white/70" : "text-slate-600"}`}>{children}</div>}
+      {children && <div className={`max-w-lg text-sm sm:text-base leading-relaxed ${light ? "text-slate-200" : "text-slate-600"}`}>{children}</div>}
     </div>
   );
 }

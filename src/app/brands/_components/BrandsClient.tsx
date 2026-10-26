@@ -2,103 +2,127 @@
 
 import React from "react";
 import Link from "next/link";
-import { routes } from "@/lib/site";
+import { routes, waLink } from "@/lib/site";
 import type { BrandDTO } from "@/lib/types";
 import BrandLogoImage from "@/components/BrandLogoImage";
+import BrandMarquee from "@/components/BrandMarquee";
 
 interface Props {
   brands: BrandDTO[];
 }
 
-export default function BrandsClient({ brands }: Props) {
+export default function BrandsClient({ brands = [] }: Props) {
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 md:px-margin">
-      {/* Header */}
+      {/* ---------------- Header ---------------- */}
       <div className="mb-12 border-b border-black/10 pb-8 text-center max-w-3xl mx-auto">
         <span className="font-label-spec text-label-spec font-bold uppercase tracking-widest text-secondary">
-          Authenticity &amp; Brand Certifications
+          Certified Systems &amp; Materials
         </span>
         <h1 className="mt-3 font-headline-xl text-[38px] sm:text-[50px] font-bold uppercase tracking-tight text-slate-900 leading-none">
-          Authorized <span className="text-secondary">Brand Partners</span>
+          Brands &amp; <span className="text-secondary">Product Lines</span>
         </h1>
-        <p className="mt-4 font-body-lg text-slate-600 leading-relaxed">
-          Beacon Trade is an authorized distributor and master stockist for globally recognized architectural brands. Every batch is certified authentic with test reports.
+        <p className="mt-4 font-body-lg text-slate-600 leading-relaxed text-sm sm:text-base">
+          Explore genuine architectural materials, proprietary trade brands, and authorized systems catalogued and supplied by Beacon Trade.
         </p>
       </div>
 
-      {/* Brands Grid */}
+      {/* ---------------- Brands Grid (from Database) ---------------- */}
       {brands.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-slate-300 p-16 text-center bg-white/70 mb-16">
-          <span className="material-symbols-outlined text-[54px] text-slate-300 mb-2">verified</span>
-          <h2 className="font-headline-sm text-xl font-bold uppercase text-slate-800">No Brands Found</h2>
-          <p className="mt-1 text-sm text-slate-500">There are currently no authorized brands catalogued in the database.</p>
+        <div className="rounded-2xl border border-dashed border-slate-300 p-16 text-center bg-white/70 mb-16">
+          <span className="material-symbols-outlined text-[52px] text-slate-300 mb-2">category</span>
+          <h2 className="font-headline-sm text-xl font-bold uppercase text-slate-800">
+            No Brands Catalogued Yet
+          </h2>
+          <p className="mt-1 text-xs text-slate-500 max-w-md mx-auto">
+            Brands added and managed in the admin dashboard will automatically appear here.
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
-          {brands.map((b) => {
-            return (
-              <div
-                key={b.id}
-                className="flex flex-col justify-between rounded-3xl border border-black/10 bg-white p-7 shadow-sm hover:shadow-md transition-all"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-0.5 text-[11px] font-mono font-bold text-emerald-800 uppercase flex items-center gap-1">
-                      <span className="material-symbols-outlined text-[14px]">verified</span>
-                      <span>Authorized Stockist</span>
-                    </span>
-                    <span className="text-xs font-mono text-slate-400 font-bold">
-                      {b.productCount} Items
-                    </span>
-                  </div>
+          {brands.map((b) => (
+            <div
+              key={b.id}
+              className="flex flex-col justify-between rounded-2xl border border-black/10 bg-white p-6 sm:p-7 shadow-sm hover:shadow-md transition-all duration-200"
+            >
+              <div>
+                {/* Status Badge & Product Count */}
+                <div className="flex items-center justify-between mb-4">
+                  <span className="rounded-full bg-slate-100 border border-slate-200 px-3 py-0.5 text-[11px] font-mono font-bold text-slate-700 uppercase flex items-center gap-1">
+                    <span className="material-symbols-outlined text-[14px] text-emerald-600">verified</span>
+                    <span>{b.dealerProof?.status === "verified" ? "Authorized Stockist" : "Certified Brand"}</span>
+                  </span>
+                  <span className="text-xs font-mono text-slate-400 font-bold">
+                    {b.productCount} {b.productCount === 1 ? "Product" : "Products"}
+                  </span>
+                </div>
 
-                  <div className="h-14 mb-4 flex items-center">
-                    <BrandLogoImage
-                      brandName={b.displayName}
-                      brandSlug={b.slug}
-                      cloudinaryUrl={b.logoUrl}
-                      className="max-h-12 w-auto max-w-[160px] object-contain mix-blend-multiply"
-                    />
-                  </div>
+                {/* Logo or Typographic Fallback */}
+                <div className="h-14 mb-4 flex items-center">
+                  <BrandLogoImage
+                    brandName={b.displayName || b.name || "Brand"}
+                    brandSlug={b.slug}
+                    cloudinaryUrl={b.logoUrl}
+                    className="max-h-12 w-auto max-w-[170px] object-contain mix-blend-multiply"
+                    fallbackTextClassName="font-headline-sm text-2xl font-bold uppercase tracking-wider text-slate-800"
+                  />
+                </div>
 
-                  <h2 className="font-headline-sm text-2xl font-bold uppercase text-slate-900 leading-tight">
-                    {b.displayName}
-                  </h2>
-                  <p className="mt-2 text-xs text-slate-500 leading-relaxed">
-                    {b.description || `Complete stock of genuine ${b.displayName} systems, factory sealed with warranty & batch test certificates.`}
+                {/* Brand Name */}
+                <h2 className="font-headline-sm text-2xl font-bold uppercase text-slate-900 leading-tight">
+                  {b.displayName || b.name}
+                </h2>
+
+                {/* Description from Schema */}
+                {b.description && (
+                  <p className="mt-2 text-xs text-slate-500 leading-relaxed line-clamp-3">
+                    {b.description}
                   </p>
-                </div>
+                )}
 
-                <div className="mt-6 pt-4 border-t border-black/5 flex items-center justify-between">
-                  <Link
-                    href={routes.brand(b.slug)}
-                    className="inline-flex items-center gap-1.5 font-label-spec text-xs font-bold uppercase tracking-wider text-slate-900 hover:text-secondary transition-colors"
+                {/* Optional website link from schema */}
+                {b.website && (
+                  <a
+                    href={b.website.startsWith("http") ? b.website : `https://${b.website}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 inline-flex items-center gap-1 text-[11px] font-mono text-sky-600 hover:underline"
                   >
-                    <span>View Certificate &amp; Products</span>
-                    <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
-                  </Link>
-                </div>
+                    <span>{b.website.replace(/^https?:\/\//, "")}</span>
+                    <span className="material-symbols-outlined text-[12px]">open_in_new</span>
+                  </a>
+                )}
               </div>
-            );
-          })}
+
+              {/* Action Buttons: Browse Products Button */}
+              <div className="mt-6 pt-4 border-t border-black/5 flex items-center justify-between gap-3">
+                <Link
+                  href={routes.brand(b.slug)}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#0b1a36] px-4 py-2 font-label-spec text-xs font-bold uppercase tracking-wider text-white hover:bg-slate-800 transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[16px]">inventory_2</span>
+                  <span>Browse Products</span>
+                </Link>
+
+                <a
+                  href={waLink(`Hello Beacon Trade, I need availability & pricing for ${b.displayName || b.name} products.`)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-label-spec font-bold uppercase text-slate-600 hover:text-emerald-700 transition-colors"
+                  title="Ask on WhatsApp"
+                >
+                  <span className="material-symbols-outlined text-[16px] text-emerald-600">chat</span>
+                  <span className="hidden xs:inline">Inquire</span>
+                </a>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
-      {/* Authenticity Guarantee Banner */}
-      <div className="rounded-3xl bg-slate-900 text-white p-8 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-6">
-        <div className="flex items-center gap-5">
-          <div className="h-14 w-14 rounded-2xl bg-secondary text-slate-900 flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-[32px]">workspace_premium</span>
-          </div>
-          <div>
-            <h3 className="font-headline-sm text-xl font-bold uppercase">
-              100% Counterfeit Protection Guarantee
-            </h3>
-            <p className="text-xs text-white/70 mt-1 max-w-xl">
-              We provide Manufacturer Test Certificates (MTC) and lot tracking for every carton of structural silicone and hardware leaving our warehouse.
-            </p>
-          </div>
-        </div>
+      {/* ---------------- Partner Marquee from /public ---------------- */}
+      <div className="border-t border-black/10 pt-10">
+        <BrandMarquee />
       </div>
     </div>
   );

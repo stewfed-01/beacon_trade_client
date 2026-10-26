@@ -14,8 +14,8 @@ const CORE_STRENGTHS = [
   {
     icon: "verified_user",
     badge: "Genuine Brands",
-    title: "Authorized Stockist",
-    desc: "Direct authorized stockist and distributor for globally trusted brands including DOW, 3M, Norton, McCoy Soudal, and Hardthread.",
+    title: "Trusted Stockist",
+    desc: "Trusted distributor and stockist for globally recognized architectural materials and proprietary brands including TapeSun and HardThread.",
   },
   {
     icon: "warehouse",
