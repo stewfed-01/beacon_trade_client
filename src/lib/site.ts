@@ -1,11 +1,42 @@
+export interface CompanyContactInfo {
+  name: string;
+  subtitle: string;
+  phone: { display: string; tel: string; raw: string };
+  whatsapp: string;
+  whatsappDisplay: string;
+}
+
+export const COMPANY_CONTACTS: Record<"india" | "trade", CompanyContactInfo> = {
+  india: {
+    name: "Beacon Trade India",
+    subtitle: "Corporate & Projects Hub",
+    phone: { display: "+91 74000 56500", tel: "+917400056500", raw: "7400056500" },
+    whatsapp: "917400056500",
+    whatsappDisplay: "+91 74000 56500",
+  },
+  trade: {
+    name: "Beacon Trade",
+    subtitle: "Everyday Buyers & Trade Depot",
+    phone: { display: "+91 74000 56501", tel: "+917400056501", raw: "7400056501" },
+    whatsapp: "917400056501",
+    whatsappDisplay: "+91 74000 56501",
+  },
+};
+
 /** One place for contact details and links. */
 export const site = {
   name: "Beacon Trade",
   tagline: "Where Quality Beckons",
-  phone: { display: "+91 97680 24800", tel: "+919768024800" },
-  phoneSecondary: { display: "+91 98334 27655", tel: "+919833427655" },
-  whatsapp: "919833427655",
-  whatsappDisplay: "+91 98334 27655",
+  phone: { display: "+91 74000 56501", tel: "+917400056501", raw: "7400056501" },
+  phoneSecondary: { display: "+91 74000 56500", tel: "+917400056500", raw: "7400056500" },
+  phoneTrade: { display: "+91 74000 56501", tel: "+917400056501", raw: "7400056501" },
+  phoneIndia: { display: "+91 74000 56500", tel: "+917400056500", raw: "7400056500" },
+  whatsapp: "917400056501",
+  whatsappDisplay: "+91 74000 56501",
+  whatsappTrade: "917400056501",
+  whatsappTradeDisplay: "+91 74000 56501",
+  whatsappIndia: "917400056500",
+  whatsappIndiaDisplay: "+91 74000 56500",
   email: "info@beacontrade.in",
   address: "Plot C-48/2, TTC Industrial Area, MIDC Pawane / Turbhe Corridor, Navi Mumbai, MH 400705",
   area: "Turbhe MIDC, Navi Mumbai",
@@ -59,5 +90,7 @@ export const routes = {
   downloads: "/downloads",
 };
 
-export const waLink = (text: string) =>
-  `https://wa.me/${site.whatsapp}?text=${encodeURIComponent(text)}`;
+export const waLink = (text: string, phone?: string) => {
+  const target = phone || site.whatsapp;
+  return `https://wa.me/${target}?text=${encodeURIComponent(text)}`;
+};

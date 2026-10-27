@@ -1,19 +1,27 @@
+"use client";
+
 import React from "react";
-import { site, waLink } from "@/lib/site";
+import { useCompany } from "./CompanyContext";
+import { waLink } from "@/lib/site";
 
 export default function FloatingWhatsApp() {
+  const { isIndia, companyName, whatsapp, whatsappDisplay } = useCompany();
   const whatsappUrl = waLink(
-    "Hello Beacon Trade team, I would like to inquire about your products and volume pricing."
+    `Hello ${companyName} team, I would like to inquire about your products, availability and quotes.`,
+    whatsapp
   );
 
   return (
-    <aside className="fixed bottom-6 right-6 z-50 flex items-center" aria-label="WhatsApp quick contact">
+    <aside
+      className="fixed bottom-6 right-6 z-50 flex items-center"
+      aria-label={`WhatsApp quick contact · ${companyName}`}
+    >
       <a
         className="group relative flex items-center justify-center w-14 h-14 rounded-full bg-[#25D366] hover:bg-[#20ba59] shadow-[0_8px_25px_rgba(37,211,102,0.45)] hover:shadow-[0_12px_32px_rgba(37,211,102,0.65)] hover:-translate-y-0.5 active:translate-y-0 active:scale-95 transition-all duration-300"
         href={whatsappUrl}
         rel="noopener noreferrer"
         target="_blank"
-        aria-label="Chat with Beacon Trade on WhatsApp"
+        aria-label={`Chat with ${companyName} on WhatsApp (${whatsappDisplay})`}
       >
         {/* Subtle pulsating radar wave */}
         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#25D366] opacity-35 pointer-events-none" />
@@ -31,7 +39,10 @@ export default function FloatingWhatsApp() {
         {/* Floating Tooltip Pill */}
         <span className="absolute right-full mr-3.5 px-3 py-1.5 rounded-xl bg-slate-900/95 backdrop-blur-md border border-white/10 text-white font-medium text-xs tracking-wide whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-all duration-200 shadow-xl flex items-center gap-2 translate-x-1 group-hover:translate-x-0">
           <span className="w-2 h-2 rounded-full bg-[#25D366] animate-pulse" />
-          <span>Chat on WhatsApp</span>
+          <span>
+            {isIndia ? "Chat with Beacon Trade India" : "Chat with Beacon Trade"} ·{" "}
+            <span className="font-mono text-emerald-400 font-bold">{whatsappDisplay}</span>
+          </span>
         </span>
       </a>
     </aside>

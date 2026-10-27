@@ -44,7 +44,7 @@ const COMPARE: { label: string; trade: string; india: string }[] = [
   { label: "Also here", trade: "Authentic brand certificates", india: "Job sets, repairs and restoration, project gallery" },
 ];
 
-const STATS = [["20+", "Years in the trade"], ["8", "Product ranges"], ["1", "Team, one phone number"]];
+const STATS = [["20+", "Years in the trade"], ["8", "Product ranges"], ["2", "Dedicated Helplines"]];
 
 /* remember the choice (cookie + localStorage for cross-tab and long-term memory) */
 const COOKIE = "beacon-side";
@@ -290,7 +290,26 @@ export default function Gateway({ tradeHref = routes.trade, indiaHref = routes.i
               </motion.div>
             )}
           </AnimatePresence>
-          <p className="mt-5 text-[14px] text-white/60">Still unsure? <a className="font-semibold text-secondary underline-offset-2 hover:underline" href={waLink("Hello Beacon Trade, which side is right for me?")} target="_blank" rel="noopener noreferrer">Message us on WhatsApp</a> or call <a className="font-semibold text-secondary hover:underline" href={`tel:${site.phone.tel}`}>{site.phone.display}</a>.</p>
+          <p className="mt-5 text-[14px] text-white/60">
+            Still unsure? Call{" "}
+            <a className="font-semibold text-secondary hover:underline" href={`tel:${site.phoneTrade.tel}`}>
+              Beacon Trade ({site.phoneTrade.display})
+            </a>{" "}
+            or{" "}
+            <a className="font-semibold text-sky-300 hover:underline" href={`tel:${site.phoneIndia.tel}`}>
+              Beacon Trade India ({site.phoneIndia.display})
+            </a>
+            , or{" "}
+            <a
+              className="font-semibold text-emerald-400 underline-offset-2 hover:underline"
+              href={waLink("Hello Beacon Trade team, which side is right for my requirements?", site.whatsappTrade)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Message us on WhatsApp
+            </a>
+            .
+          </p>
         </section>
 
         {/* at a glance */}
@@ -327,7 +346,12 @@ export default function Gateway({ tradeHref = routes.trade, indiaHref = routes.i
         <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-6 font-label-md text-label-md text-white/60 md:flex-row md:items-center md:justify-between md:px-margin">
           <p className="flex items-start gap-2"><span className="material-symbols-outlined shrink-0 text-[18px] text-secondary">location_on</span>{site.address}</p>
           <p className="flex flex-wrap gap-x-5 gap-y-1">
-            <a className="hover:text-secondary" href={`tel:${site.phone.tel}`}>{site.phone.display}</a>
+            <a className="hover:text-secondary font-mono" href={`tel:${site.phoneTrade.tel}`} title="Beacon Trade Everyday Counter">
+              Trade: {site.phoneTrade.display}
+            </a>
+            <a className="hover:text-sky-300 font-mono" href={`tel:${site.phoneIndia.tel}`} title="Beacon Trade India Corporate">
+              India: {site.phoneIndia.display}
+            </a>
             <a className="hover:text-secondary" href={`mailto:${site.email}`}>{site.email}</a>
             <span>© 2026 Beacon Trade and Beacon Trade India</span>
           </p>

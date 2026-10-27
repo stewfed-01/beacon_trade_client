@@ -110,10 +110,11 @@ export default function RepairsAndProjects() {
               </button>
               <a
                 className="px-5 py-3 rounded-full bg-slate-100/50 border border-black/5 hover:bg-slate-300 text-slate-900 font-label-lg text-label-lg transition-all flex items-center gap-2"
-                href={`tel:${site.phone.tel}`}
+                href={`tel:${site.phoneIndia.tel}`}
+                title={`Call Remedial Desk: ${site.phoneIndia.display}`}
               >
                 <span className="material-symbols-outlined text-secondary text-[18px]">call</span>
-                <span>Speak to Remedial Desk</span>
+                <span>Speak to Remedial Desk ({site.phoneIndia.display})</span>
               </a>
             </div>
           </motion.div>

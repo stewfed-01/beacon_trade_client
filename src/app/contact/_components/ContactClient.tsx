@@ -1,17 +1,33 @@
 "use client";
 
 import React, { useState } from "react";
+import { useCompany } from "@/components/CompanyContext";
 import { site, waLink } from "@/lib/site";
 import { submitContactLead } from "@/lib/api";
 
 export default function ContactClient() {
+  const {
+    isIndia,
+    isTrade,
+    companyName,
+    companySubtitle,
+    phone,
+    whatsapp,
+    whatsappDisplay,
+    getWaLink,
+    otherCompany,
+    switchCompany,
+  } = useCompany();
+
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
     email: "",
     company: "",
     city: "",
-    subject: "Beacon Trade (Everyday Counter Buyers)",
+    subject: isIndia
+      ? "Beacon Trade India (Corporate & Projects)"
+      : "Beacon Trade (Everyday Counter Buyers)",
     message: "",
   });
   const [sent, setSent] = useState(false);
@@ -62,70 +78,164 @@ export default function ContactClient() {
           Get In Touch With Our Team
         </span>
         <h1 className="mt-3 font-headline-xl text-[38px] sm:text-[50px] font-bold uppercase tracking-tight text-slate-900 leading-none">
-          Contact <span className="text-secondary">Beacon Trade</span>
+          Contact <span className="text-secondary">{companyName}</span>
         </h1>
         <p className="mt-4 font-body-lg text-slate-600 leading-relaxed">
-          Visit our trade depot in Turbhe MIDC, connect with our sales engineers, or request dispatch anywhere in MMR and Western India.
+          {isIndia
+            ? "Connect with our corporate & project engineering team for architectural façade specs, bulk contractor pricing, and site dispatch across India."
+            : "Visit our central trade depot in Turbhe MIDC, connect with our counter dispatch desk, or request immediate delivery across MMR."}
         </p>
+
+        {/* Division Switcher Indicator */}
+        <div className="mt-5 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-xs">
+          <span className="text-slate-500 font-medium">Viewing details for:</span>
+          <span className="font-bold text-slate-900">{companyName}</span>
+          <button
+            type="button"
+            onClick={switchCompany}
+            className="text-secondary font-bold hover:underline ml-1 cursor-pointer flex items-center gap-0.5"
+          >
+            <span>(Switch to {otherCompany.name})</span>
+            <span className="material-symbols-outlined text-[14px]">swap_horiz</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Contact Info & Hours */}
         <div className="lg:col-span-5 flex flex-col gap-6">
-          <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
-            <h2 className="font-headline-sm text-xl font-bold uppercase text-slate-900 mb-6">
-              Trade Counter &amp; Depot
+          {/* Active Company Contact Card */}
+          <div className="rounded-3xl border border-secondary/40 bg-white p-7 sm:p-8 shadow-sm relative overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-secondary via-amber-400 to-amber-200" />
+            <div className="flex items-center justify-between mb-5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary/15 px-3 py-1 font-label-spec text-xs font-bold uppercase text-secondary-fixed-dim">
+                <span className="h-2 w-2 rounded-full bg-secondary animate-pulse" />
+                Active Desk
+              </span>
+              <span className="text-xs font-mono text-slate-500">{companySubtitle}</span>
+            </div>
+
+            <h2 className="font-headline-sm text-2xl font-bold uppercase text-slate-900 mb-6">
+              {companyName}
             </h2>
 
             <div className="flex flex-col gap-5 text-sm">
+              {/* Direct Phone */}
               <div className="flex items-start gap-3.5">
-                <span className="material-symbols-outlined text-secondary text-[24px] mt-0.5">location_on</span>
-                <div>
-                  <span className="font-bold text-slate-900 block font-headline-sm text-base">Depot Address</span>
-                  <p className="text-slate-600 mt-1 leading-relaxed">{site.address}</p>
+                <div className="h-10 w-10 rounded-2xl bg-secondary/15 text-secondary flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="material-symbols-outlined text-[22px]">call</span>
                 </div>
-              </div>
-
-              <div className="flex items-start gap-3.5">
-                <span className="material-symbols-outlined text-secondary text-[24px] mt-0.5">call</span>
                 <div>
-                  <span className="font-bold text-slate-900 block font-headline-sm text-base">Direct Phone</span>
-                  <a href={`tel:${site.phone.tel}`} className="text-slate-700 hover:text-secondary mt-1 block font-mono font-semibold">
-                    {site.phone.display}
+                  <span className="font-bold text-slate-900 block font-headline-sm text-base">
+                    Direct Hotline &amp; Dispatch
+                  </span>
+                  <a
+                    href={phone.tel}
+                    className="text-slate-900 hover:text-secondary mt-1 block font-mono text-base font-bold tracking-wide"
+                  >
+                    {phone.display}
                   </a>
-                  {site.phoneSecondary && (
-                    <a href={`tel:${site.phoneSecondary.tel}`} className="text-slate-500 hover:text-secondary block font-mono text-xs">
-                      Alt: {site.phoneSecondary.display}
-                    </a>
-                  )}
+                  <span className="text-xs text-slate-500 font-medium">Direct line for {companyName}</span>
                 </div>
               </div>
 
+              {/* WhatsApp Support Desk */}
               <div className="flex items-start gap-3.5">
-                <span className="material-symbols-outlined text-secondary text-[24px] mt-0.5">mail</span>
+                <div className="h-10 w-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="material-symbols-outlined text-[22px]">chat</span>
+                </div>
                 <div>
-                  <span className="font-bold text-slate-900 block font-headline-sm text-base">Official Email</span>
-                  <a href={`mailto:${site.email}`} className="text-slate-700 hover:text-secondary mt-1 block">
+                  <span className="font-bold text-slate-900 block font-headline-sm text-base">
+                    WhatsApp Quick Desk
+                  </span>
+                  <a
+                    href={getWaLink(`Hello ${companyName} team, I have a product query and need a quote.`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-emerald-700 font-bold hover:underline mt-1 block font-mono text-base"
+                  >
+                    {whatsappDisplay} <span className="text-xs font-sans text-emerald-600 font-semibold">(Chat Now)</span>
+                  </a>
+                  <span className="text-xs text-slate-500 font-medium">Instant PDF catalogues, stock status &amp; rates</span>
+                </div>
+              </div>
+
+              {/* Official Email */}
+              <div className="flex items-start gap-3.5">
+                <div className="h-10 w-10 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="material-symbols-outlined text-[22px]">mail</span>
+                </div>
+                <div>
+                  <span className="font-bold text-slate-900 block font-headline-sm text-base">
+                    Official Email
+                  </span>
+                  <a href={`mailto:${site.email}`} className="text-slate-800 hover:text-secondary mt-1 block font-mono text-sm font-semibold">
                     {site.email}
                   </a>
                 </div>
               </div>
+            </div>
+          </div>
 
-              <div className="flex items-start gap-3.5">
-                <span className="material-symbols-outlined text-emerald-600 text-[24px] mt-0.5">chat</span>
-                <div>
-                  <span className="font-bold text-slate-900 block font-headline-sm text-base">WhatsApp Support Desk</span>
-                  <a href={waLink("Hello Beacon Trade team, I have a query.")} target="_blank" rel="noopener noreferrer" className="text-emerald-700 font-bold hover:underline mt-1 block font-mono">
-                    {site.whatsappDisplay} (Chat Now)
-                  </a>
-                </div>
-              </div>
+          {/* Sister Division Contact Card */}
+          <div className="rounded-3xl border border-slate-200 bg-slate-50/70 p-6 shadow-xs">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-mono uppercase font-bold text-slate-500">
+                Sister Division Hotline
+              </span>
+              <button
+                type="button"
+                onClick={switchCompany}
+                className="text-xs text-secondary font-bold hover:underline cursor-pointer"
+              >
+                Switch Portal &rarr;
+              </button>
             </div>
 
-            <div className="mt-8 pt-6 border-t border-black/10">
-              <h3 className="text-xs font-label-spec font-bold uppercase tracking-wider text-slate-500 mb-3">
+            <h3 className="font-headline-sm text-lg font-bold uppercase text-slate-800">
+              {otherCompany.name}
+            </h3>
+            <p className="text-xs text-slate-500 mb-4">{otherCompany.subtitle}</p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-2xl bg-white border border-slate-200">
+                <span className="text-slate-500 font-medium block mb-1">Direct Call:</span>
+                <a
+                  href={otherCompany.phone.tel}
+                  className="font-mono text-sm font-bold text-slate-900 hover:text-secondary flex items-center gap-1.5"
+                >
+                  <span className="material-symbols-outlined text-[16px] text-secondary">call</span>
+                  {otherCompany.phone.display}
+                </a>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-white border border-slate-200">
+                <span className="text-slate-500 font-medium block mb-1">WhatsApp Line:</span>
+                <a
+                  href={waLink(`Hello ${otherCompany.name} team, I have a query.`, otherCompany.whatsapp)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-mono text-sm font-bold text-emerald-700 hover:underline flex items-center gap-1.5"
+                >
+                  <span className="material-symbols-outlined text-[16px] text-emerald-600">chat</span>
+                  {otherCompany.whatsappDisplay}
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {/* Depot Address & Hours Card */}
+          <div className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
+            <h3 className="font-headline-sm text-lg font-bold uppercase text-slate-900 mb-4 flex items-center gap-2">
+              <span className="material-symbols-outlined text-secondary text-[22px]">store</span>
+              Central Trade Depot &amp; Warehouse
+            </h3>
+            <p className="text-slate-600 text-sm leading-relaxed mb-4">{site.address}</p>
+
+            <div className="pt-4 border-t border-slate-200">
+              <h4 className="text-xs font-label-spec font-bold uppercase tracking-wider text-slate-500 mb-2.5">
                 Trading Counter Hours
-              </h3>
+              </h4>
               <div className="flex flex-col gap-1.5 text-xs">
                 {site.hours.map((h) => (
                   <div key={h.days} className="flex justify-between py-1 border-b border-dashed border-slate-200 last:border-0">

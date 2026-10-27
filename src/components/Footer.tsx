@@ -29,8 +29,20 @@ export default function Footer({ categories = DEFAULT_CATEGORIES }: { categories
             </p>
             <p className="font-headline-sm text-[18px] uppercase tracking-wider text-secondary">{site.tagline}</p>
             <div className="space-y-2 pt-1 font-body-sm text-body-sm text-white/80">
-              <a href={`tel:${site.phone.tel}`} className="flex items-center gap-2 hover:text-secondary"><span className="material-symbols-outlined text-[18px] text-secondary">call</span>{site.phone.display}</a>
-              <a href={waLink("Hello Beacon Trade team, I have a quick inquiry.")} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-emerald-400"><span className="material-symbols-outlined text-[18px] text-emerald-400">chat</span>WhatsApp: {site.whatsappDisplay}</a>
+              <div className="flex flex-col gap-1.5 pb-1">
+                <a href={`tel:${site.phoneTrade.tel}`} className="flex items-center gap-2 hover:text-secondary">
+                  <span className="material-symbols-outlined text-[18px] text-secondary">call</span>
+                  <span>Beacon Trade: <strong className="font-mono text-white">{site.phoneTrade.display}</strong></span>
+                </a>
+                <a href={`tel:${site.phoneIndia.tel}`} className="flex items-center gap-2 hover:text-sky-300">
+                  <span className="material-symbols-outlined text-[18px] text-sky-400">call</span>
+                  <span>Beacon Trade India: <strong className="font-mono text-white">{site.phoneIndia.display}</strong></span>
+                </a>
+              </div>
+              <a href={waLink("Hello Beacon Trade team, I have a quick inquiry.")} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-emerald-400">
+                <span className="material-symbols-outlined text-[18px] text-emerald-400">chat</span>
+                <span>WhatsApp: {site.whatsappTradeDisplay} / {site.whatsappIndiaDisplay}</span>
+              </a>
               <a href={`mailto:${site.email}`} className="flex items-center gap-2 hover:text-secondary"><span className="material-symbols-outlined text-[18px] text-secondary">mail</span>{site.email}</a>
               <p className="flex items-start gap-2"><span className="material-symbols-outlined shrink-0 text-[18px] text-secondary">location_on</span>{site.address}</p>
             </div>

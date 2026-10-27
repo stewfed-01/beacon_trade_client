@@ -248,6 +248,7 @@ function CategoryTile({ c, i }: { c: CategoryDTO; i: number }) {
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 export default function ProductsView({ data }: { data: ProductsPageData }) {
+  const { phone, companyName, getWaLink, whatsappDisplay } = useCompany();
   const shownBrands = data.brands.filter((b) => b.productCount > 0);
   return (
     <>
@@ -360,11 +361,11 @@ export default function ProductsView({ data }: { data: ProductsPageData }) {
                   <Link href={routes.quote} className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-secondary px-7 font-label-lg text-label-lg font-bold text-slate-900 transition hover:shadow-[0_6px_28px_rgba(245,158,11,0.55)]">
                     <span className="material-symbols-outlined text-[20px]">request_quote</span> Request a Quote
                   </Link>
-                  <a href={waLink("Hello Beacon Trade, I would like a quote.")} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/30 px-7 font-label-lg text-label-lg font-semibold transition hover:bg-white/10">
-                    <span className="material-symbols-outlined text-[20px] text-secondary">chat</span> WhatsApp us
+                  <a href={getWaLink(`Hello ${companyName}, I would like a quote.`)} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/30 px-7 font-label-lg text-label-lg font-semibold transition hover:bg-white/10">
+                    <span className="material-symbols-outlined text-[20px] text-secondary">chat</span> WhatsApp us ({whatsappDisplay})
                   </a>
-                  <a href={`tel:${site.phone.tel}`} className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/30 px-7 font-label-lg text-label-lg font-semibold transition hover:bg-white/10">
-                    <span className="material-symbols-outlined text-[20px] text-secondary">call</span> {site.phone.display}
+                  <a href={phone.tel} className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/30 px-7 font-label-lg text-label-lg font-semibold transition hover:bg-white/10">
+                    <span className="material-symbols-outlined text-[20px] text-secondary">call</span> {phone.display}
                   </a>
                 </div>
               </div>

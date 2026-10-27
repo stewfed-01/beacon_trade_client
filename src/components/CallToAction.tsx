@@ -5,7 +5,11 @@ import { motion } from "framer-motion";
 import { sectionVariants } from "./animations";
 import { site, waLink } from "@/lib/site";
 
+import { useCompany } from "./CompanyContext";
+
 export default function CallToAction() {
+  const { companyName, phone, whatsappDisplay, getWaLink } = useCompany();
+
   return (
     <motion.section
       initial="hidden"
@@ -45,20 +49,20 @@ export default function CallToAction() {
 
               <a
                 className="px-7 py-4 rounded-full bg-slate-200/60 border border-black/5 hover:bg-slate-300 text-slate-900 font-label-lg text-label-lg transition-all flex items-center gap-2"
-                href={waLink("Hello Beacon Trade team, I have a BOQ / estimation request.")}
+                href={getWaLink(`Hello ${companyName} team, I have a BOQ / estimation request.`)}
                 rel="noopener noreferrer"
                 target="_blank"
               >
                 <span className="material-symbols-outlined text-emerald-600 text-[20px]">chat</span>
-                <span>WhatsApp Direct: {site.whatsappDisplay}</span>
+                <span>WhatsApp: {whatsappDisplay}</span>
               </a>
 
               <a
                 className="px-6 py-4 rounded-full bg-slate-200/60 border border-black/5 hover:bg-slate-300 text-slate-900 font-label-lg text-label-lg transition-all flex items-center gap-2"
-                href={`tel:${site.phone.tel}`}
+                href={phone.tel}
               >
                 <span className="material-symbols-outlined text-secondary text-[20px]">call</span>
-                <span>Call: {site.phone.display}</span>
+                <span>Call: {phone.display}</span>
               </a>
             </div>
 

@@ -185,11 +185,11 @@ export default function SolutionsView({ data }: { data: SolutionsPageData }) {
                   <Link href={routes.quote} className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-secondary px-7 font-label-lg text-label-lg font-bold text-slate-900 transition hover:shadow-[0_6px_28px_rgba(245,158,11,0.55)]">
                     <span className="material-symbols-outlined text-[20px]">request_quote</span> Request a Quote
                   </Link>
-                  <a href={waLink("Hello Beacon Trade, I need help putting together a materials list.")} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-black/15 bg-white/70 px-7 font-label-lg text-label-lg font-semibold text-slate-900 transition hover:bg-white">
-                    <span className="material-symbols-outlined text-[20px] text-secondary">chat</span> WhatsApp us
+                  <a href={waLink("Hello Beacon Trade India, I need help putting together a materials list.", site.whatsappIndia)} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-black/15 bg-white/70 px-7 font-label-lg text-label-lg font-semibold text-slate-900 transition hover:bg-white">
+                    <span className="material-symbols-outlined text-[20px] text-secondary">chat</span> WhatsApp ({site.whatsappIndiaDisplay})
                   </a>
-                  <a href={`tel:${site.phone.tel}`} className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-black/15 bg-white/70 px-7 font-label-lg text-label-lg font-semibold text-slate-900 transition hover:bg-white">
-                    <span className="material-symbols-outlined text-[20px] text-secondary">call</span> {site.phone.display}
+                  <a href={`tel:${site.phoneIndia.tel}`} className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-black/15 bg-white/70 px-7 font-label-lg text-label-lg font-semibold text-slate-900 transition hover:bg-white">
+                    <span className="material-symbols-outlined text-[20px] text-secondary">call</span> {site.phoneIndia.display}
                   </a>
                 </div>
               </div>

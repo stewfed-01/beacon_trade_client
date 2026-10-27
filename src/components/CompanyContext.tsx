@@ -11,17 +11,22 @@ import React, {
   Suspense,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { routes } from "@/lib/site";
+import { routes, COMPANY_CONTACTS, CompanyContactInfo, waLink } from "@/lib/site";
 
 export type CompanySide = "trade" | "india";
 
-interface CompanyContextType {
+export interface CompanyContextType {
   side: CompanySide;
   companyName: string;
   companySubtitle: string;
   homeHref: string;
   isIndia: boolean;
   isTrade: boolean;
+  phone: { display: string; tel: string; raw: string };
+  whatsapp: string;
+  whatsappDisplay: string;
+  otherCompany: CompanyContactInfo & { side: CompanySide; homeHref: string };
+  getWaLink: (text: string) => string;
   setCompany: (side: CompanySide) => void;
   switchCompany: () => void;
 }
@@ -121,6 +126,20 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
   const companySubtitle = isIndia ? "Corporate & Projects Hub" : "Everyday Buyers & Trade Depot";
   const homeHref = isIndia ? routes.india : routes.trade;
 
+  const contact = COMPANY_CONTACTS[side] || COMPANY_CONTACTS.trade;
+  const otherSide: CompanySide = isIndia ? "trade" : "india";
+  const otherContactInfo = COMPANY_CONTACTS[otherSide] || COMPANY_CONTACTS.india;
+
+  const otherCompany = useMemo(() => ({
+    ...otherContactInfo,
+    side: otherSide,
+    homeHref: otherSide === "india" ? routes.india : routes.trade,
+  }), [otherSide, otherContactInfo]);
+
+  const getWaLink = useCallback((text: string) => {
+    return waLink(text, contact.whatsapp);
+  }, [contact.whatsapp]);
+
   const value = useMemo<CompanyContextType>(
     () => ({
       side,
@@ -129,10 +148,27 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
       homeHref,
       isIndia,
       isTrade,
+      phone: contact.phone,
+      whatsapp: contact.whatsapp,
+      whatsappDisplay: contact.whatsappDisplay,
+      otherCompany,
+      getWaLink,
       setCompany,
       switchCompany,
     }),
-    [side, companyName, companySubtitle, homeHref, isIndia, isTrade, setCompany, switchCompany]
+    [
+      side,
+      companyName,
+      companySubtitle,
+      homeHref,
+      isIndia,
+      isTrade,
+      contact,
+      otherCompany,
+      getWaLink,
+      setCompany,
+      switchCompany,
+    ]
   );
 
   return (

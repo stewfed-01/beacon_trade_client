@@ -29,7 +29,18 @@ const INDIA_NAV_LINKS = [
 export default function Navbar() {
   const pathname = usePathname();
   const { quoteCount } = useQuote();
-  const { isIndia, companyName, companySubtitle, homeHref, switchCompany } = useCompany();
+  const {
+    isIndia,
+    companyName,
+    companySubtitle,
+    homeHref,
+    switchCompany,
+    phone,
+    whatsapp,
+    whatsappDisplay,
+    getWaLink,
+    otherCompany,
+  } = useCompany();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // Dynamic Top Strip Popover Modals
@@ -131,17 +142,17 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setActiveTopModal(activeTopModal === "phone" ? null : "phone")}
-              className={`flex items-center gap-1 px-2 py-0.5 rounded-lg transition-all shrink-0 font-mono font-medium cursor-pointer ${
+              className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-lg transition-all shrink-0 font-mono font-medium cursor-pointer ${
                 activeTopModal === "phone"
                   ? "bg-white/25 text-secondary shadow-xs font-bold"
                   : "text-white hover:text-secondary hover:bg-white/10"
               }`}
-              title="Click for direct phone & WhatsApp desk"
+              title={`Click for direct phone & WhatsApp desk (${companyName}: ${phone.display})`}
               aria-expanded={activeTopModal === "phone"}
             >
               <span className="material-symbols-outlined text-[13px] sm:text-[14px] text-secondary">call</span>
-              <span className="hidden sm:inline">{site.phone.display}</span>
-              <span className="sm:hidden text-[9px] font-bold">Call</span>
+              <span className="hidden sm:inline font-bold">{phone.display}</span>
+              <span className="sm:hidden text-[9px] font-bold">{phone.display}</span>
               <span className="material-symbols-outlined text-[12px] opacity-70">
                 {activeTopModal === "phone" ? "expand_less" : "expand_more"}
               </span>
@@ -303,63 +314,117 @@ export default function Navbar() {
                     </div>
                     <div>
                       <h4 className="font-headline-sm text-sm sm:text-base font-bold uppercase text-white tracking-wide">
-                        Call &amp; WhatsApp Desk
+                        {companyName} Desk
                       </h4>
-                      <p className="text-[11px] text-slate-400">Speak directly with dispatch or technical consultants</p>
+                      <p className="text-[11px] text-slate-400">
+                        {isIndia ? "Corporate projects, tenders & architectural specs" : "Trade counter pickups & daily contractor dispatch"}
+                      </p>
                     </div>
                   </div>
 
                   <div className="space-y-2.5 mb-5">
-                    {/* Main Landline */}
-                    <div className="p-3 rounded-2xl bg-white/5 border border-white/10 hover:border-white/20 transition-colors">
+                    {/* Active Company Direct Line */}
+                    <div className="p-3 rounded-2xl bg-white/10 border border-secondary/40 shadow-xs transition-colors">
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-[10px] uppercase font-mono font-bold text-slate-400">
-                          Office &amp; Dispatch Line
+                        <span className="text-[10px] uppercase font-mono font-bold text-secondary flex items-center gap-1.5">
+                          <span className="h-1.5 w-1.5 rounded-full bg-secondary animate-pulse" />
+                          {companyName} · Direct Line
                         </span>
-                        <span className="text-[10px] font-mono text-emerald-400 font-bold flex items-center gap-1">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                          Live
+                        <span className="text-[10px] font-mono text-emerald-400 font-bold">
+                          Active Desk
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-sm sm:text-base font-bold text-white tracking-wider">
-                          {site.phone.display}
+                          {phone.display}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(site.phone.display, "landline")}
-                          className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 shrink-0"
-                        >
-                          <span className="material-symbols-outlined text-[13px]">
-                            {copiedItem === "landline" ? "check" : "content_copy"}
-                          </span>
-                          <span>{copiedItem === "landline" ? "Copied!" : "Copy"}</span>
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <a
+                            href={phone.tel}
+                            className="px-2.5 py-1 rounded-lg bg-secondary text-slate-950 text-[11px] font-bold hover:bg-amber-400 transition-colors flex items-center gap-1"
+                          >
+                            <span className="material-symbols-outlined text-[13px]">call</span>
+                            Call
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(phone.display, "active_phone")}
+                            className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 shrink-0"
+                          >
+                            <span className="material-symbols-outlined text-[13px]">
+                              {copiedItem === "active_phone" ? "check" : "content_copy"}
+                            </span>
+                            <span>{copiedItem === "active_phone" ? "Copied" : "Copy"}</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
 
-                    {/* WhatsApp */}
+                    {/* Active Company WhatsApp */}
                     <div className="p-3 rounded-2xl bg-white/5 border border-white/10 hover:border-white/20 transition-colors">
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-[10px] uppercase font-mono font-bold text-slate-400">
-                          WhatsApp Business Desk
+                          {companyName} WhatsApp Desk
                         </span>
                         <span className="text-[10px] font-mono text-emerald-400 font-bold">Fast Quotes</span>
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-sm sm:text-base font-bold text-emerald-400 tracking-wider">
-                          {site.whatsappDisplay}
+                          {whatsappDisplay}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(site.whatsappDisplay, "whatsapp")}
-                          className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 shrink-0"
+                        <div className="flex items-center gap-1.5">
+                          <a
+                            href={getWaLink(`Hello ${companyName}, I would like to inquire about materials and pricing.`)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition-colors flex items-center gap-1"
+                          >
+                            <span className="material-symbols-outlined text-[13px]">chat</span>
+                            Chat
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(whatsappDisplay, "whatsapp")}
+                            className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 shrink-0"
+                          >
+                            <span className="material-symbols-outlined text-[13px]">
+                              {copiedItem === "whatsapp" ? "check" : "content_copy"}
+                            </span>
+                            <span>{copiedItem === "whatsapp" ? "Copied" : "Copy"}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Sister Company Direct Line */}
+                    <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-slate-300 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="text-[10px] uppercase font-mono text-slate-400 block">
+                          {otherCompany.name} ({otherCompany.side === "india" ? "Projects" : "Trade Counter"})
+                        </span>
+                        <span className="font-mono text-xs font-semibold text-white">
+                          {otherCompany.phone.display}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <a
+                          href={otherCompany.phone.tel}
+                          className="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold flex items-center gap-1"
+                          title={`Call ${otherCompany.name}`}
                         >
-                          <span className="material-symbols-outlined text-[13px]">
-                            {copiedItem === "whatsapp" ? "check" : "content_copy"}
-                          </span>
-                          <span>{copiedItem === "whatsapp" ? "Copied!" : "Copy"}</span>
-                        </button>
+                          <span className="material-symbols-outlined text-[12px]">call</span>
+                          Call
+                        </a>
+                        <a
+                          href={waLink(`Hello ${otherCompany.name}, I have an inquiry.`, otherCompany.whatsapp)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2 py-1 rounded bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-300 text-[11px] font-bold flex items-center gap-1"
+                          title={`WhatsApp ${otherCompany.name}`}
+                        >
+                          <span className="material-symbols-outlined text-[12px]">chat</span>
+                          WA
+                        </a>
                       </div>
                     </div>
 
@@ -373,20 +438,20 @@ export default function Navbar() {
                   {/* Actions */}
                   <div className="grid grid-cols-2 gap-2">
                     <a
-                      href={site.phone.tel}
+                      href={phone.tel}
                       className="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-label-spec font-bold uppercase tracking-wider text-center transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
                     >
                       <span className="material-symbols-outlined text-[16px]">call</span>
-                      <span>Call Now</span>
+                      <span>Call {companyName.split(" ")[0]}</span>
                     </a>
                     <a
-                      href={waLink("Hello Beacon Trade, I am looking for product consultation and quotes.")}
+                      href={getWaLink(`Hello ${companyName}, I am looking for product consultation and quotes.`)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-label-spec font-bold uppercase tracking-wider text-center transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
                     >
                       <span className="material-symbols-outlined text-[16px]">chat</span>
-                      <span>WhatsApp</span>
+                      <span>WhatsApp Now</span>
                     </a>
                   </div>
                 </div>
@@ -627,11 +692,17 @@ export default function Navbar() {
                   <a href="mailto:info@beacontrade.in" className="flex items-center gap-2">
                     <span className="material-symbols-outlined text-[16px]">mail</span> info@beacontrade.in
                   </a>
-                  <a href={`tel:${site.phone.tel}`} className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[16px]">call</span> {site.phone.display}
+                  <a href={phone.tel} className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-[16px] text-secondary">call</span>
+                    <span>{companyName}: <strong className="font-mono text-slate-900">{phone.display}</strong></span>
                   </a>
-                  <a href={waLink("Hello Beacon Trade, I have a quick inquiry.")} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-emerald-600 font-bold">
-                    <span className="material-symbols-outlined text-[16px]">chat</span> WhatsApp: {site.whatsappDisplay}
+                  <a
+                    href={getWaLink(`Hello ${companyName}, I have a quick inquiry.`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 text-emerald-600 font-bold"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">chat</span> WhatsApp: {whatsappDisplay}
                   </a>
                   <div className="flex items-center gap-2">
                     <span className="material-symbols-outlined text-[16px]">location_on</span> Turbhe MIDC, Navi Mumbai Hub

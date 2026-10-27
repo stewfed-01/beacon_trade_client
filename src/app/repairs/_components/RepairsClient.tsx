@@ -249,20 +249,20 @@ export default function RepairsClient() {
             </p>
             <div className="flex flex-col gap-4">
               <a
-                href={`tel:${site.phone.tel}`}
+                href={`tel:${site.phoneIndia.tel}`}
                 className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors"
               >
                 <span className="material-symbols-outlined text-secondary text-[24px]">call</span>
                 <div>
                   <span className="block text-[11px] font-label-spec uppercase tracking-wider text-slate-500">
-                    Direct Phone Line
+                    Beacon Trade India · Direct Hotline
                   </span>
-                  <span className="font-bold text-slate-900">{site.phone.display}</span>
+                  <span className="font-bold text-slate-900">{site.phoneIndia.display}</span>
                 </div>
               </a>
 
               <a
-                href={waLink("Hello Beacon Trade India, I have an urgent façade repair / inspection enquiry.")}
+                href={waLink("Hello Beacon Trade India, I have an urgent façade repair / inspection enquiry.", site.whatsappIndia)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-3 p-3.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 transition-colors"
@@ -270,9 +270,9 @@ export default function RepairsClient() {
                 <span className="material-symbols-outlined text-emerald-600 text-[24px]">chat</span>
                 <div>
                   <span className="block text-[11px] font-label-spec uppercase tracking-wider text-emerald-700">
-                    WhatsApp Façade Engineer
+                    WhatsApp Façade Engineer (Beacon Trade India)
                   </span>
-                  <span className="font-bold text-emerald-950">{site.whatsappDisplay}</span>
+                  <span className="font-bold text-emerald-950">{site.whatsappIndiaDisplay}</span>
                 </div>
               </a>
             </div>
