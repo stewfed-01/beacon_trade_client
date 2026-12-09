@@ -80,6 +80,19 @@ export default function Footer({ categories = DEFAULT_CATEGORIES }: { categories
         <div className="mt-12 flex flex-col items-start justify-between gap-3 border-t border-white/10 pt-6 font-label-md text-label-md text-white/50 md:flex-row md:items-center">
           <p>© 2026 {site.name}. All rights reserved.</p>
           <p>Brand names and logos belong to their owners.</p>
+
+          {/* ===== NEW: Developed by (link, but looks like normal text) ===== */}
+          <p>
+            <a
+              href="https://stewconsultancy.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-white/50 no-underline hover:text-white/50 hover:no-underline cursor-pointer"
+            >
+              Developed by Stew Consultancy Solutions
+            </a>
+          </p>
+          {/* ===== END NEW ===== */}
         </div>
       </div>
     </footer>
