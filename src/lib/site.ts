@@ -60,6 +60,9 @@ export const routes = {
   india: "/beacon-trade-india",
   indiaAlias: "/india",
   solutions: "/solutions",
+  services: "/services",
+  servicesInterior: "/services/interior",
+  servicesExterior: "/services/exterior",
   repairs: "/repairs",
 
   // COMMON (Both sides use these)

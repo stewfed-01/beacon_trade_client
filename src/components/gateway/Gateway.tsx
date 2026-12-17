@@ -22,7 +22,7 @@ const SIDES = {
   india: {
     n: "02", audience: "For companies and projects", name: "Beacon Trade India", line: "Bulk supply, job sets and repairs",
     text: "Complete material sets for glazing, cladding and roofing jobs, bulk supply to companies, and repair and restoration of buildings.",
-    points: ["Bulk quotes: upload your BOQ", "Job sets: glazing, ACP, roofing", "Repairs and restoration, with site inspection", "Projects we have supplied and repaired"],
+    points: ["Bulk quotes: upload your BOQ", "Job sets: glazing, ACP, roofing", "Repairs and restoration, with site inspection", "Interior & Exterior application services"],
     cta: "Business enquiries",
   },
 } as const;
@@ -34,14 +34,14 @@ const INTENTS: { id: string; label: string; side: SideKey; icon: string }[] = [
   { id: "bulk", label: "Bulk order for my company", side: "india", icon: "inventory_2" },
   { id: "set", label: "A complete material set for a job", side: "india", icon: "construction" },
   { id: "repair", label: "Repair or restore a building", side: "india", icon: "home_repair_service" },
-  { id: "project", label: "See your project work", side: "india", icon: "apartment" },
+  { id: "services", label: "Explore Interior & Exterior services", side: "india", icon: "design_services" },
 ];
 
 const COMPARE: { label: string; trade: string; india: string }[] = [
   { label: "Best for", trade: "Individual buyers, shops and small jobs", india: "Companies, contractors, builders and projects" },
   { label: "Prices", trade: "Shown on each product. A wholesale rate is shown where there is no retail price.", india: "Quoted for your list, with bulk and project pricing" },
   { label: "How you order", trade: "Add items to a Quote List. We contact you to confirm.", india: "Upload your list (BOQ). We price it and call you." },
-  { label: "Also here", trade: "Authentic brand certificates", india: "Job sets, repairs and restoration, project gallery" },
+  { label: "Also here", trade: "Authentic brand certificates", india: "Job sets, repairs & restoration, interior & exterior services" },
 ];
 
 const STATS = [["20+", "Years in the trade"], ["8", "Product ranges"], ["2", "Dedicated Helplines"]];

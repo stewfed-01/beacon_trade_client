@@ -18,9 +18,9 @@ const TRADE_NAV_LINKS = [
 
 const INDIA_NAV_LINKS = [
   { label: "Solutions", href: routes.solutions },
+  { label: "Services", href: routes.services },
   { label: "Products", href: routes.products },
   { label: "Repairs & Façade", href: routes.repairs },
-  { label: "Projects", href: routes.projects },
   { label: "Brands", href: routes.brands },
   { label: "About", href: routes.about },
   { label: "Contact", href: routes.contact },

@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
 
     // Always revalidate the main directories if no paths provided
     if (pathsToRevalidate.length === 0) {
-      pathsToRevalidate.push("/products", "/beacon-trade", "/beacon-trade-india", "/brands", "/projects");
+      pathsToRevalidate.push("/products", "/beacon-trade", "/beacon-trade-india", "/brands", "/projects", "/services", "/services/interior", "/services/exterior");
     }
 
     for (const p of pathsToRevalidate) {

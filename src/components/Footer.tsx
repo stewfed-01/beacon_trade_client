@@ -58,7 +58,7 @@ export default function Footer({ categories = DEFAULT_CATEGORIES }: { categories
           <nav aria-label="Company" className="lg:col-span-2">
             <h4 className="mb-3 font-headline-sm text-[18px] uppercase tracking-wider text-white">Explore</h4>
             <ul className={col}>
-              {[["Solutions", routes.solutions], ["Repairs & Restoration", routes.repairs], ["Projects", routes.projects], ["About us", routes.about], ["Contact", routes.contact], ["Downloads", routes.downloads], ["FAQs", routes.faqs]].map(([l, h]) => (
+              {[["Solutions", routes.solutions], ["Services", routes.services], ["Interior Applications", routes.servicesInterior], ["Exterior Applications", routes.servicesExterior], ["Repairs & Restoration", routes.repairs], ["Projects", routes.projects], ["About us", routes.about], ["Contact", routes.contact], ["Downloads", routes.downloads], ["FAQs", routes.faqs]].map(([l, h]) => (
                 <li key={h}><Link className={link} href={h}>{l}</Link></li>
               ))}
             </ul>
